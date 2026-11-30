@@ -1,0 +1,37 @@
+# Mantém o projeto Supabase (plano grátis) ativo: ele pausa após 7 dias sem uso
+# e aí o login para de funcionar. Faz uma consulta leve ao banco a cada 3 dias.
+# Se o projeto já estiver pausado, o job falha e o GitHub avisa por e-mail.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: '17 12 */3 * *'   # a cada 3 dias, ~08:17 em Cuiabá
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: js/config.js
+          sparse-checkout-cone-mode: false
+
+      - name: Consultar o banco
+        run: |
+          set -euo pipefail
+          URL=$(grep -oP "SUPABASE_URL\s*=\s*'\K[^']+" js/config.js)
+          KEY=$(grep -oP "SUPABASE_ANON_KEY\s*=\s*'\K[^']+" js/config.js)
+          # Consulta real ao Postgres (a RLS devolve [] para anônimo, mas conta como uso).
+          code=$(curl -s -o resp.txt -w '%{http_code}' --retry 3 --retry-delay 10 \
+            "$URL/rest/v1/houses?select=id&limit=1" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "HTTP $code: $(head -c 200 resp.txt)"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase não respondeu (HTTP $code). O projeto pode estar pausado: abra supabase.com/dashboard e clique em Restore project."
+            exit 1
+          fi

@@ -87,6 +87,14 @@ uma dessas telas consegue ler os lançamentos. Para esconder os valores de algu�
    **público** para o Pages ser grátis; o código não tem nenhum segredo.
 2. **Settings › Pages › Build and deployment**: *Deploy from a branch* → `main` → `/ (root)` → **Save**.
 3. Em 1 a 2 minutos o site abre em `https://SEU-USUARIO.github.io/controle-financeiro/`.
+4. **Manter o Supabase ativo** (v3.3.2): o plano grátis do Supabase **pausa o projeto após 7 dias sem uso**
+   e o login para de funcionar ("não loga"). O workflow `.github/workflows/manter-supabase-ativo.yml`
+   faz uma consulta leve ao banco a cada 3 dias (lê URL e chave de `js/config.js`, nada a configurar).
+   Se o projeto já estiver pausado, o job falha e o GitHub avisa por e-mail: abra
+   [supabase.com/dashboard](https://supabase.com/dashboard) e clique em **Restore project**.
+   Para testar na hora: aba **Actions › Manter Supabase ativo › Run workflow**.
+   Obs.: o GitHub desliga workflows agendados em repositórios sem nenhum commit por 60 dias; se isso
+   acontecer, ele avisa por e-mail e basta reativar em **Actions**.
 
 ### 3. Assistente de IA (opcional)
 
