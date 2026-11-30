@@ -204,7 +204,9 @@ export function openVoiceDialog() {
           }, icon('x', 15))));
     }));
     save.addEventListener('click', async () => {
-      const rows = items.map(({ key, ...r }) => houseRow(r));
+      const rows = items.map(({ key, ...r }) => houseRow({
+        ...r, payment_method: r.type === 'expense' && state.d.accounts.find((a) => a.id === r.account_id)?.kind === 'credit' ? 'credit' : null,
+      }));
       const ok = await run(save, () => q(sb.from('transactions').insert(rows)), rows.length > 1 ? `${rows.length} lançamentos salvos.` : 'Lançamento salvo.');
       if (ok) {
         dlg.close();

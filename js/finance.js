@@ -6,6 +6,8 @@
 //  - automáticos: rendas fixas (incomes) e descontos automáticos (recurring), que "acontecem"
 //    sozinhos todo mês no dia informado (dia 1 se não houver).
 
+import { lastBusinessDay, nextBusinessDay } from './workdays.js';
+
 export const monthIndex = (m) => {
   const [y, mm] = m.split('-').map(Number);
   return y * 12 + (mm - 1);
@@ -45,6 +47,9 @@ export function incomeActive(inc, month) {
   return !inc.end_month || monthIndex(month) <= monthIndex(inc.end_month);
 }
 
+/** Dia em que a renda entra no mês: dia fixo ou "último dia útil" (feriados em workdays.js). */
+export const incomeDate = (inc, month) => (inc.day_rule === 'last_business_day' ? lastBusinessDay(month) : dateFor(month, inc.day));
+
 // Índice dos lançamentos por mês (calculado uma vez por lista).
 const txIndexCache = new WeakMap();
 function txByMonth(data) {
@@ -66,6 +71,7 @@ const txMovement = (t) => ({
   id: t.id, source: 'tx', type: t.type ?? 'expense', date: t.date, description: t.description,
   amount: Number(t.amount_cents), residentId: t.resident_id ?? null, accountId: t.account_id ?? null,
   categoryId: t.category_id ?? null, attachment: t.attachment_path ?? null, createdBy: t.created_by ?? null,
+  paymentMethod: t.payment_method ?? null, installments: t.installments ?? null,
 });
 
 /** Renda do mês por morador (fixas + entradas lançadas) — base do dízimo e dos objetivos em %. */
@@ -88,7 +94,7 @@ export function automaticFor(data, month) {
     if (!incomeActive(i, month)) continue;
     out.push({
       id: `auto:i:${i.id}:${month}`, source: 'auto', origin: 'income', refId: i.id, type: 'income',
-      date: dateFor(month, i.day), description: i.description, amount: Number(i.amount_cents),
+      date: incomeDate(i, month), description: i.description, amount: Number(i.amount_cents),
       detail: i.kind === 'recurring' ? 'Renda fixa' : 'Renda prevista',
       residentId: i.resident_id, accountId: i.account_id ?? null, categoryId: i.category_id ?? null,
     });
@@ -247,9 +253,187 @@ export function accountBalances(data, date) {
       else row.expense += mv.amount;
     }
   }
+  // Cartões com fechamento/vencimento: no vencimento a fatura é paga pela conta escolhida (transferência,
+  // não é gasto novo). Faturas que venceram antes de "billing_since" foram pagas fora do sistema.
+  const payDefault = defaultPayAccount(data)?.id;
+  for (const card of data.accounts) {
+    if (!isCard(card)) continue;
+    const pay = rows.get(card.pay_account_id ?? payDefault);
+    for (const inv of cardInvoices(data, card)) {
+      if (inv.due > date || !inv.total) continue;
+      rows.get(card.id).balance += inv.total;
+      if (pay && pay.id !== card.id && (!card.billing_since || inv.due >= card.billing_since)) pay.balance -= inv.total;
+    }
+  }
   const list = [...rows.values()];
   if (none.income || none.expense) list.push(none);
   return { accounts: list, total: list.reduce((s, r) => s + r.balance, 0) };
+}
+
+// ---------------------------------------------------------------- cartões de crédito e faturas
+/** Cartão com dia de fechamento e de vencimento cadastrados (os outros funcionam como conta comum). */
+export const isCard = (a) => !!a && a.kind === 'credit' && !!a.closing_day && !!a.due_day;
+
+/** Conta que paga as faturas quando o cartão não diz qual: a primeira conta corrente ativa. */
+export function defaultPayAccount(data) {
+  const live = data.accounts.filter((a) => !a.archived && a.kind !== 'credit');
+  return live.find((a) => a.kind === 'checking') ?? live[0] ?? null;
+}
+
+/**
+ * Fatura em que cai uma compra feita em `date` (k = parcela seguinte; 0 = a primeira).
+ * Compra ANTES do dia de fechamento entra na fatura que fecha no mesmo mês; no dia do fechamento
+ * ou depois, na do mês seguinte. Vencimento em fim de semana/feriado passa para o próximo dia útil.
+ */
+export function invoiceOf(card, date, k = 0) {
+  const m = date.slice(0, 7);
+  const closeMonth = addMonths(m, (date < dateFor(m, card.closing_day) ? 0 : 1) + k);
+  const dueMonth = card.due_day > card.closing_day ? closeMonth : addMonths(closeMonth, 1);
+  return { key: closeMonth, closing: dateFor(closeMonth, card.closing_day), due: nextBusinessDay(dateFor(dueMonth, card.due_day)) };
+}
+
+/** Divide o total em n parcelas inteiras (os centavos que sobram vão na primeira). */
+export function splitInstallments(total, n) {
+  const base = Math.floor(total / n);
+  return Array.from({ length: n }, (_, k) => (k === 0 ? total - base * (n - 1) : base));
+}
+
+/** Situação da fatura hoje: aberta (ainda recebe compras), fechada (a pagar) ou paga. */
+export const invoiceStatus = (inv, today) => (today < inv.closing ? 'open' : today <= inv.due ? 'closed' : 'paid');
+
+function lastDataMonth(data) {
+  let last = localToday().slice(0, 7);
+  for (const t of data.transactions ?? []) if (t.date.slice(0, 7) > last) last = t.date.slice(0, 7);
+  return addMonths(last, 1);
+}
+
+const invoiceCache = new WeakMap();
+/**
+ * Faturas do cartão em ordem: { key (mês do fechamento), closing, due, total, items }.
+ * Compras parceladas viram uma parte em cada fatura; estornos (entradas no cartão) abatem e,
+ * se passarem do total, o crédito fica para a fatura seguinte.
+ */
+export function cardInvoices(data, card) {
+  let per = invoiceCache.get(data);
+  if (!per) invoiceCache.set(data, (per = new Map()));
+  const hit = per.get(card.id);
+  if (hit && hit.closing_day === card.closing_day && hit.due_day === card.due_day) return hit.list;
+  const byKey = new Map();
+  const from = firstMonth(data);
+  if (from && isCard(card)) {
+    for (const mv of movements(data, `${from}-01`, dateFor(lastDataMonth(data), 31))) {
+      if (mv.accountId !== card.id) continue;
+      const n = mv.type === 'expense' ? Math.min(Math.max(Number(mv.installments) || 1, 1), 48) : 1;
+      splitInstallments(mv.amount, n).forEach((part, k) => {
+        const inv = invoiceOf(card, mv.date, k);
+        if (!byKey.has(inv.key)) byKey.set(inv.key, { ...inv, cardId: card.id, total: 0, items: [] });
+        const o = byKey.get(inv.key);
+        const value = mv.type === 'income' ? -part : part;
+        o.total += value;
+        o.items.push({ ...mv, value, part: n > 1 ? k + 1 : null, parts: n > 1 ? n : null });
+      });
+    }
+  }
+  const list = [...byKey.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+  let carry = 0;
+  for (const inv of list) {
+    inv.total += carry;
+    carry = 0;
+    if (inv.total < 0) {
+      carry = inv.total;
+      inv.total = 0;
+    }
+  }
+  per.set(card.id, { closing_day: card.closing_day, due_day: card.due_day, list });
+  return list;
+}
+
+// ---------------------------------------------------------------- ciclo do salário
+const dayDiff = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
+/** Renda que abre o ciclo: a maior renda fixa mensal ativa (de preferência do morador). */
+export function salaryIncome(data, month, residentId = null) {
+  const list = data.incomes.filter((i) => i.kind === 'recurring' && incomeActive(i, month));
+  const mine = residentId ? list.filter((i) => i.resident_id === residentId) : [];
+  return (mine.length ? mine : list).sort((a, b) => Number(b.amount_cents) - Number(a.amount_cents))[0] ?? null;
+}
+
+/**
+ * Ciclo do salário que contém a data: do dia em que o salário entra até a véspera do próximo.
+ * Sem renda fixa, o ciclo é o mês do calendário.
+ */
+export function cycleFor(data, date, residentId = null) {
+  const m = date.slice(0, 7);
+  const inc = salaryIncome(data, m, residentId) ?? salaryIncome(data, addMonths(m, -1), residentId);
+  if (!inc) return { start: `${m}-01`, end: dateFor(m, 31), next: `${addMonths(m, 1)}-01`, month: m, salary: null };
+  let sm = m;
+  let start = incomeDate(inc, sm);
+  if (start > date) {
+    sm = addMonths(m, -1);
+    start = incomeDate(inc, sm);
+  }
+  const next = incomeDate(inc, addMonths(sm, 1));
+  return { start, end: addDays(next, -1), next, month: sm, salary: inc };
+}
+
+/** Por onde o dinheiro saiu: card (fatura), auto (fixos), pix, debit, cash, boleto, transfer, other. */
+export function viaOf(mv, data) {
+  if (mv.source === 'invoice') return 'card';
+  if (mv.source === 'auto') return 'auto';
+  if (mv.paymentMethod) return mv.paymentMethod === 'credit' ? 'card' : mv.paymentMethod;
+  const acc = data.accounts.find((a) => a.id === mv.accountId);
+  return acc?.kind === 'wallet' ? 'cash' : acc?.kind === 'credit' ? 'card' : 'other';
+}
+
+/**
+ * Movimentos pelo dia em que o dinheiro sai/entra de verdade, entre duas datas:
+ * Pix/débito/dinheiro no próprio dia; compras em cartão com fechamento cadastrado viram a FATURA, no vencimento.
+ */
+export function cashEvents(data, from, to) {
+  const cards = new Map(data.accounts.filter(isCard).map((a) => [a.id, a]));
+  const out = [];
+  for (const mv of movements(data, from, to)) {
+    if (cards.has(mv.accountId)) continue;
+    out.push({ ...mv, via: viaOf(mv, data) });
+  }
+  for (const card of cards.values()) {
+    for (const inv of cardInvoices(data, card)) {
+      if (inv.due < from || inv.due > to || !inv.total) continue;
+      out.push({
+        id: `inv:${card.id}:${inv.key}`, source: 'invoice', via: 'card', type: 'expense', date: inv.due,
+        description: `Fatura ${card.name}`, amount: inv.total, accountId: card.pay_account_id ?? defaultPayAccount(data)?.id ?? null,
+        categoryId: null, residentId: null, cardId: card.id, invoice: inv,
+      });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/**
+ * Resumo do ciclo do salário que contém `date`: quanto entrou, quanto já saiu (até `today`),
+ * quanto ainda vai sair dentro do ciclo (faturas, fixos, lançamentos futuros) e quanto sobra por dia.
+ */
+export function cycleSummary(data, date, today, residentId = null) {
+  const c = cycleFor(data, date, residentId);
+  const events = cashEvents(data, c.start, c.end);
+  const sum = (l) => l.reduce((s, e) => s + e.amount, 0);
+  const ins = events.filter((e) => e.type === 'income');
+  const outs = events.filter((e) => e.type === 'expense');
+  const done = outs.filter((e) => e.date <= today);
+  const pending = outs.filter((e) => e.date > today);
+  const income = sum(ins);
+  const spent = sum(done);
+  const toPay = sum(pending);
+  const left = income - spent - toPay;
+  const daysLeft = today < c.start ? dayDiff(c.start, c.end) + 1 : today > c.end ? 0 : dayDiff(today, c.end) + 1;
+  const byVia = new Map();
+  for (const e of outs) byVia.set(e.via, (byVia.get(e.via) ?? 0) + e.amount);
+  return {
+    ...c, events, incomes: ins, done, pending, income, spent, toPay, left, daysLeft,
+    days: dayDiff(c.start, c.end) + 1,
+    perDay: daysLeft > 0 ? Math.floor(left / daysLeft) : null,
+    byVia: [...byVia].map(([via, amount]) => ({ via, amount })).sort((a, b) => b.amount - a.amount),
+  };
 }
 
 /** Limite de uma categoria no mês: o do mês, senão o padrão (month = null). */

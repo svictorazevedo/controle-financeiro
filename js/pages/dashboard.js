@@ -6,6 +6,7 @@ import { trendChart, donut, progress } from '../charts.js';
 import { h, brl, monthLabel, dateShort, dateLong, pctText } from '../ui.js';
 import { icon, ACCOUNT_ICONS } from '../icons.js';
 import { openTxDialog, canChangeTx } from './tx.js';
+import { cycleCard } from './cycle.js';
 
 function kpi(label, value, { iconName, tone = '', sub = null, delta = null, deltaGood = true } = {}) {
   let deltaEl = null;
@@ -156,6 +157,7 @@ export async function renderDashboard() {
   },
   showFinance ? kpis : null,
   h('div', { class: 'grid dash' },
+    showFinance ? cycleCard() : null,
     todayCard, trendCard, calCard,
     accCard, budgetCard, goalsCard,
     lastCard, catCard));

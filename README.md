@@ -26,6 +26,9 @@ Navegador ──► GitHub Pages (HTML + JS, estático)
 | **Esconder valores** (v3.3) | Ícone de **olho** na barra superior (também no celular) ou tecla **O**: com o olho fechado, todo valor em todas as telas vira **R$ •••••** — painel, lançamentos, contas, gráficos, relatórios, compras. Dá para lançar e navegar sem expor os números (ex.: compartilhando a tela). A escolha fica guardada no navegador: se você fechou o olho, o sistema já abre escondido. O PDF e o CSV baixados saem com os valores reais. |
 | **Importar extrato** (v3.3) | Botão **Importar extrato** em Lançamentos (ou no menu de cada conta/cartão): envie o **OFX** do banco ou da fatura (ou CSV, se o banco só oferecer isso). O arquivo é lido no navegador, sem IA e sem custo. O sistema **sugere a categoria** pelo seu histórico ("IFOOD *RESTAURANTE" → Restaurante) ou por palavras-chave, **separa o que já está lançado** (mesmo valor na mesma conta em até 4 dias, inclusive rendas e descontos automáticos), desmarca **pagamento de fatura e transferências** (que apareceriam em dobro) e, no OFX de conta, **confere o saldo** com o do banco. Você revisa, ajusta descrição/categoria e importa. Trocar a categoria de um item aplica a mesma aos outros com o mesmo texto do banco. Reimportar o mesmo arquivo não duplica. |
 | **Ícone no celular** (v3.3.1) | "Adicionar à tela de início" agora usa ícones PNG próprios: no iPhone (antes aparecia um print da página) e no Android (ícone adaptável, preenche o formato do aparelho). Se já tinha o atalho, apague e adicione de novo. |
+| **Forma de pagamento** (v3.4) | Na saída, botões **Pix · Débito · Dinheiro · Boleto · [cada cartão]**. O sistema repete a forma usada da última vez com a mesma descrição ("Estacionamento" → Dinheiro). Se você salvar sem escolher, ele **pergunta** "Como você pagou?". No cartão dá para parcelar (até 24x) e o formulário mostra em qual fatura a compra cai. |
+| **Cartões e faturas** (v3.4) | **Contas › Novo cartão**: só nome, **dia do fechamento** e **dia do vencimento**. Compra antes do fechamento cai na fatura do mês; no dia do fechamento ou depois, na seguinte; parcelas, uma em cada fatura; vencimento em fim de semana/feriado passa para o próximo dia útil. O card do cartão mostra a fatura **fechada a pagar**, a **aberta** e as **próximas** (com as parcelas), e **Ver faturas** lista cada uma com os itens. No vencimento a fatura é considerada paga pela conta escolhida (padrão: a primeira conta corrente), sem lançar nada. Faturas que venceram antes de você cadastrar o fechamento são tratadas como pagas fora do sistema. |
+| **Ciclo do salário** (v3.4) | Na renda fixa, escolha **"No último dia útil do mês"** (feriados nacionais e de Cuiabá). Cada salário abre um **ciclo** até a véspera do próximo, e o card no Painel mostra quanto entrou, quanto já saiu, o que **ainda vai sair** no ciclo (faturas, fixos, lançamentos futuros), **quanto sobra por dia** até o próximo salário e **por onde saiu** (Pix, cartão, dinheiro…). Cada gasto entra no ciclo pelo dia em que o dinheiro sai de verdade: Pix/débito/dinheiro no dia, cartão no vencimento da fatura; conta paga atrasada conta no ciclo do dia em que foi paga. Nada é escolhido à mão. Setas ‹ › mostram os ciclos anteriores. |
 | **Contas** | Conta corrente, poupança, carteira, cartão de crédito, investimento. Saldo calculado sozinho (saldo inicial + movimentos), previsto para o fim do mês, extrato. |
 | **Fixos e recorrentes** | Rendas fixas (salário) e descontos automáticos: **% da renda** (dízimo), **valor fixo** (aluguel, internet), **parcelado** (some depois da última parcela). Entram sozinhos no dia do mês informado. Também a distribuição da renda em %. |
 | **Categorias** | De entrada e de saída, com **subcategorias** e **cor**. 15 de saída e 5 de entrada já vêm criadas. |
@@ -69,6 +72,7 @@ uma dessas telas consegue ler os lançamentos. Para esconder os valores de algu�
 2. **SQL Editor › New query**: cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
    Ele cria as tabelas, as regras de acesso e o bucket privado de comprovantes.
    Em seguida, numa nova query, rode também [`supabase/migrations/003_compras.sql`](supabase/migrations/003_compras.sql) (tela Compras).
+   Depois, numa outra query, [`supabase/migrations/004_cartoes_ciclo.sql`](supabase/migrations/004_cartoes_ciclo.sql) (cartões, forma de pagamento e ciclo do salário).
 3. **Project Settings › API Keys**: copie a **Project URL** e a chave **publishable** (ou "anon").
    Cole as duas em [`js/config.js`](js/config.js).
    ⚠️ Nunca use a chave `service_role` / `sb_secret_...` no site. O app se recusa a funcionar com ela.
@@ -137,6 +141,16 @@ A versão 2 muda o banco. **Siga esta ordem**: se o site novo for publicado ante
 
 **2FA**: o TOTP (app autenticador) vem ligado por padrão no Supabase. Confira em *Authentication › Multi-Factor*.
 Cada pessoa ativa em **Minha conta › Verificação em duas etapas**.
+
+## Atualizar para a 3.4 (forma de pagamento, cartões e ciclo do salário)
+
+**Nesta ordem:**
+
+1. **Supabase › SQL Editor › New query**: cole [`supabase/migrations/004_cartoes_ciclo.sql`](supabase/migrations/004_cartoes_ciclo.sql) e **Run** (uma vez só).
+   Só acrescenta colunas opcionais: nada é apagado.
+2. `git push`. Se o site subir antes do passo 1, salvar lançamentos dá erro ("column ... does not exist").
+3. No site: em **Contas**, edite cada cartão e informe o dia do **fechamento** e do **vencimento**; em
+   **Fixos e recorrentes**, edite o salário e escolha **"No último dia útil do mês"**.
 
 ## Atualizar para a 3.3 (esconder valores e importar extrato)
 

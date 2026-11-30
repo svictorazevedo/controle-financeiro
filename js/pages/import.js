@@ -211,6 +211,7 @@ export function openImportDialog({ accountId = null } = {}) {
       const out = chosenNow.map((r) => houseRow({
         type: r.type, description: (r.description.trim() || tidyDescription(r.raw)).slice(0, 120), amount_cents: r.amount, date: r.date,
         category_id: r.categoryId || null, account_id: accountId, resident_id: resident,
+        payment_method: r.type === 'expense' && d.accounts.find((a) => a.id === accountId)?.kind === 'credit' ? 'credit' : null,
       }));
       const ok = await run(save, async () => {
         for (let k = 0; k < out.length; k += 200) await q(sb.from('transactions').insert(out.slice(k, k + 200)));

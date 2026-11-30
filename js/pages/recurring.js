@@ -21,16 +21,21 @@ function incomeDialog(i = null) {
     account: select('account', accountOptions(true), i ? i.account_id ?? '' : state.d.accounts.find((a) => !a.archived)?.id ?? ''),
     category: categorySelect('category', 'income', i?.category_id ?? state.d.categories.find((c) => c.type === 'income' && c.name === 'Salário')?.id ?? ''),
   };
+  f.rule = select('day_rule', [{ value: '', label: 'Num dia fixo' }, { value: 'last_business_day', label: 'No último dia útil do mês' }], i?.day_rule ?? '');
   const endField = field('Até (opcional)', f.end);
+  const dayField = field('Dia do crédito', f.day, { hint: 'Dia do mês em que o valor entra (padrão: 1).' });
   const sync = () => {
     endField.hidden = f.kind.value !== 'recurring';
+    dayField.hidden = !!f.rule.value;
   };
   f.kind.addEventListener('change', sync);
+  f.rule.addEventListener('change', sync);
   sync();
   const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
   const form = h('form', { class: 'form-grid' },
     field('Morador', f.resident), field('Descrição', f.description), field('Valor', f.amount), field('Frequência', f.kind),
-    field('A partir de', f.start), endField, field('Dia do crédito', f.day, { hint: 'Dia do mês em que o valor entra (padrão: 1).' }),
+    field('A partir de', f.start), endField,
+    field('Quando cai', f.rule, { hint: 'Último dia útil: pula fim de semana e feriados (nacionais e de Cuiabá). A maior renda fixa abre o "ciclo do salário" no Painel.' }), dayField,
     field('Conta', f.account), field('Categoria', f.category, { cls: 'span-2' }),
     h('p', { class: 'hint span-2' }, 'Renda fixa entra sozinha na conta todo mês, no dia informado. Não lance de novo em Lançamentos.'),
     h('div', { class: 'dialog-actions span-2' }, save));
@@ -42,7 +47,8 @@ function incomeDialog(i = null) {
     const row = {
       resident_id: f.resident.value, description: f.description.value.trim(), amount_cents: amount, kind: f.kind.value,
       start_month: f.start.value, end_month: f.kind.value === 'recurring' ? f.end.value || null : null,
-      day: f.day.value ? Number(f.day.value) : null, account_id: f.account.value || null, category_id: f.category.value || null,
+      day: f.day.value && !f.rule.value ? Number(f.day.value) : null, day_rule: f.rule.value || null,
+      account_id: f.account.value || null, category_id: f.category.value || null,
     };
     const ok = await run(save, () => q(i ? sb.from('incomes').update(row).eq('id', i.id).select('id').single() : sb.from('incomes').insert(houseRow(row))), 'Renda salva.');
     if (ok) {
@@ -165,7 +171,7 @@ export async function renderRecurring() {
         h('td', {}, residentName(i.resident_id)), h('td', { class: 'cell-title' }, i.description, ' ', h('span', { class: 'tag' }, i.kind === 'recurring' ? 'mensal' : 'uma vez')),
         h('td', {}, categoryChip(i.category_id)), h('td', {}, accountName(i.account_id)),
         h('td', {}, i.kind === 'once' ? monthLabel(i.start_month) : `desde ${monthLabel(i.start_month)}${i.end_month ? ` até ${monthLabel(i.end_month)}` : ''}`),
-        h('td', { class: 'num' }, i.day ?? 1),
+        h('td', { class: 'num' }, i.day_rule === 'last_business_day' ? 'último útil' : i.day ?? 1),
         h('td', { class: 'num pos' }, brl(Number(i.amount_cents))),
         h('td', { class: 'act' }, edit && mine(i.resident_id) ? menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => incomeDialog(i) }, delAction(i.description, 'incomes', i.id)]) : null))))))
       : emptyState('arrow_in', 'Nenhuma renda fixa', 'Cadastre salários e outras entradas que se repetem.', action);

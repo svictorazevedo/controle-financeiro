@@ -875,6 +875,7 @@ dialog.dialog:focus { outline: none; }
 
   /* Painel: o mais usado primeiro */
   .grid.dash { gap: .85rem; }
+  .grid.dash > .o-cycle { order: 0; }
   .grid.dash > .o-today { order: 1; }
   .grid.dash > .o-last { order: 2; }
   .grid.dash > .o-budget { order: 3; }
@@ -1084,4 +1085,33 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
   .ii-meta select { max-width: 100%; flex: 1; font-size: 16px; }
   .import-head .field { min-width: 0; width: 100%; }
   .import-items { max-height: none; }
+}
+
+/* ---------------------------------------------------------------- v3.4: forma de pagamento, cartões, ciclo */
+.pay-block { display: flex; flex-direction: column; gap: .5rem; }
+.pay-block > .lbl { font-weight: 600; font-size: .85rem; }
+.pay-chips .chip { display: inline-flex; align-items: center; gap: .35rem; }
+.pay-chips .chip[style] svg { color: var(--c); }
+.pay-chips.big { gap: .55rem; }
+.pay-chips.big .chip { padding: .6rem 1rem; font-size: 1rem; }
+.pay-extra { margin-top: .25rem; }
+.pay-extra > [hidden] { display: none; }
+.pay-hint { display: block; margin-top: .3rem; }
+.card-fields details.more { border-top: 1px solid var(--border); padding-top: .6rem; }
+.card-fields details.more summary { cursor: pointer; color: var(--accent); font-size: .9rem; margin-bottom: .6rem; }
+.invoice-list { display: flex; flex-direction: column; gap: .6rem; }
+.invoice { border: 1px solid var(--border); border-radius: 12px; padding: .6rem .85rem; }
+.invoice > summary { display: flex; align-items: center; gap: .75rem; cursor: pointer; list-style: none; }
+.invoice > summary::-webkit-details-marker { display: none; }
+.invoice .inv-title { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.invoice.paid { opacity: .75; }
+.invoice .mv-list { margin-top: .5rem; }
+.tag.inv-open { background: var(--accent-soft); color: var(--accent); }
+.tag.inv-closed { background: color-mix(in srgb, #eda100 18%, transparent); color: #b07a00; }
+.cycle { display: flex; flex-direction: column; gap: .9rem; }
+.cycle-nav { display: flex; align-items: center; gap: .25rem; }
+.o-cycle .card-head { align-items: flex-start; }
+@media (max-width: 760px) {
+  .pay-chips .chip { font-size: .95rem; padding: .45rem .8rem; }
+  .cycle .two-cols { grid-template-columns: minmax(0, 1fr); }
 }

@@ -5,6 +5,7 @@ import { state, field, input, select, moneyInput, categorySelect, accountOptions
 import { h, openDialog, segmented, parseMoney, centsToInput, toast, confirmDialog, dateBr, brl } from '../ui.js';
 import { icon } from '../icons.js';
 import { localToday, addDays } from '../finance.js';
+import { paymentPicker, askPayment, methodKey } from '../payment.js';
 
 const MAX_FILE = 5 * 1024 * 1024;
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
@@ -38,11 +39,25 @@ export function openTxDialog(src = null, defaults = {}) {
   };
   paintCat(base?.category_id ?? '');
 
+  // Saída: "Como pagou?" (Pix, débito, dinheiro, boleto ou cartão). Entrada: só a conta.
+  const pay = paymentPicker(base ?? (defaults.accountId ? { account_id: defaults.accountId } : null), {
+    getAmount: () => parseMoney(f.amount.querySelector('input').value),
+    getDate: () => f.date.value,
+  });
+  const accountField = field('Conta', f.account);
+  const syncType = () => {
+    pay.el.hidden = type !== 'expense';
+    accountField.hidden = type === 'expense';
+  };
+  f.amount.querySelector('input').addEventListener('input', pay.refresh);
+  f.date.addEventListener('change', pay.refresh);
+
   const kind = segmented('kind', [
     { value: 'expense', label: 'Saída', icon: 'arrow_out', cls: 'seg-expense' },
     { value: 'income', label: 'Entrada', icon: 'arrow_in', cls: 'seg-income' },
   ], type, (v) => {
     type = v;
+    syncType();
     paintCat('');
     f.description.placeholder = type === 'income' ? 'Ex.: Salário de novembro' : 'Ex.: Supermercado';
   });
@@ -87,6 +102,14 @@ export function openTxDialog(src = null, defaults = {}) {
     if (!hit) return;
     if (!cat.value && hit.category_id && state.d.categories.some((c) => c.id === hit.category_id)) paintCat(hit.category_id);
     if (hit.account_id && state.d.accounts.some((a) => a.id === hit.account_id && !a.archived)) f.account.value = hit.account_id;
+    // mesma forma de pagamento da última vez (ex.: "Estacionamento" → Dinheiro)
+    if (type === 'expense' && !pay.key()) {
+      const k = methodKey(hit);
+      if (k && (!k.startsWith('card:') || state.d.accounts.some((a) => a.id === k.slice(5) && !a.archived))) {
+        pay.set(k);
+        if (!k.startsWith('card:') && hit.account_id) pay.el.querySelector('select[name=pay_account]').value = hit.account_id;
+      }
+    }
   });
   kind.addEventListener('change', paintSuggestions);
 
@@ -114,12 +137,13 @@ export function openTxDialog(src = null, defaults = {}) {
     h('div', { class: 'span-2' }, kind),
     field('Valor', f.amount, { cls: 'big-money' }), dateField,
     field('Descrição', f.description, { cls: 'span-2' }), datalist,
-    catWrap, field('Conta', f.account),
+    catWrap, accountField, pay.el,
     field('De quem', f.resident, { cls: 'span-2' }),
     h('div', { class: 'span-2 attach' }, attachInfo, fileLabel, f.file),
     extraActions ? h('div', { class: 'span-2' }, extraActions) : null,
     h('div', { class: 'dialog-actions span-2' }, again, save));
 
+  syncType();
   const d = openDialog({ title: tx ? 'Editar lançamento' : 'Novo lançamento', body: form, cls: 'tx-dialog' });
   if (!tx) f.amount.querySelector('input').focus();
   f.amount.querySelector('input').setAttribute('enterkeyhint', 'next');
@@ -135,7 +159,19 @@ export function openTxDialog(src = null, defaults = {}) {
     const row = {
       type, description: f.description.value.trim(), amount_cents: amount, date: f.date.value,
       category_id: cat.value || null, account_id: f.account.value || null, resident_id: f.resident.value || null,
+      payment_method: null, installments: null,
     };
+    if (type === 'expense') {
+      // Saída nova sem forma de pagamento: pergunta antes de salvar.
+      if (!pay.key() && !tx) {
+        const k = await askPayment(amount, row.description);
+        if (!k) return;
+        pay.set(k, true);
+      }
+      const p = pay.value();
+      if (p) Object.assign(row, p);
+      else row.account_id = tx?.account_id ?? null;   // lançamento antigo sem forma: mantém a conta
+    }
     const ok = await run(ev.submitter, async () => {
       let uploaded = null;
       if (file) {
@@ -158,6 +194,7 @@ export function openTxDialog(src = null, defaults = {}) {
       f.amount.querySelector('input').value = '';
       f.description.value = '';
       f.file.value = '';
+      pay.set(null);
       fileLabel.querySelector('.dz-text').textContent = 'Anexar comprovante (foto ou PDF, até 5 MB)';
       history.set(`${type}|${row.description.toLowerCase()}`, row);
       paintSuggestions();
