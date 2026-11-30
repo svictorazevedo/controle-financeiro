@@ -29,8 +29,8 @@ jobs:
           # Consulta real ao Postgres (a RLS devolve [] para anônimo, mas conta como uso).
           code=$(curl -s -o resp.txt -w '%{http_code}' --retry 3 --retry-delay 10 \
             "$URL/rest/v1/houses?select=id&limit=1" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
-          echo "HTTP $code: $(head -c 200 resp.txt)"
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY") || true
+          echo "HTTP $code: $(head -c 200 resp.txt 2>/dev/null)"
           if [ "$code" != "200" ]; then
             echo "::error::Supabase não respondeu (HTTP $code). O projeto pode estar pausado: abra supabase.com/dashboard e clique em Restore project."
             exit 1
