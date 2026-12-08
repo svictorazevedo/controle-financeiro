@@ -1,11 +1,12 @@
 # Mantém o projeto Supabase (plano grátis) ativo: ele pausa após 7 dias sem uso
-# e aí o login para de funcionar. Faz consultas leves ao banco a cada 3 dias.
+# e aí o login para de funcionar. Todo dia chama a função keepalive() (migração 005),
+# que grava uma linha no banco: consultas negadas pela RLS não bastaram (pausou em 12/2026).
 # Se o projeto já estiver pausado, o job falha e o GitHub avisa por e-mail.
 name: Manter Supabase ativo
 
 on:
   schedule:
-    - cron: '17 12 */3 * *'   # a cada 3 dias, ~08:17 em Cuiabá
+    - cron: '17 12 * * *'   # todo dia, ~08:17 em Cuiabá (o GitHub às vezes atrasa horas)
   workflow_dispatch:
 
 permissions:
@@ -21,18 +22,18 @@ jobs:
           sparse-checkout: js/config.js
           sparse-checkout-cone-mode: false
 
-      - name: Consultar o banco
+      - name: Gravar no banco
         run: |
           set -euo pipefail
           URL=$(grep -oP "SUPABASE_URL\s*=\s*'\K[^']+" js/config.js)
           KEY=$(grep -oP "SUPABASE_ANON_KEY\s*=\s*'\K[^']+" js/config.js)
 
-          # 1) Consulta ao Postgres pela API. As permissões bloqueiam o anônimo
-          #    (401 "permission denied", código 42501), mas a consulta chega ao banco.
-          rest=$(curl -s -o rest.txt -w '%{http_code}' --retry 3 --retry-delay 10 \
-            "$URL/rest/v1/houses?select=id&limit=1" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY") || true
-          echo "REST HTTP $rest: $(head -c 200 rest.txt 2>/dev/null || true)"
+          # 1) Escrita real no banco pela função keepalive() (migração 005): espera 200.
+          rpc=$(curl -s -o rpc.txt -w '%{http_code}' --retry 3 --retry-delay 10 -X POST \
+            "$URL/rest/v1/rpc/keepalive" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{}') || true
+          echo "RPC HTTP $rpc: $(head -c 200 rpc.txt 2>/dev/null || true)"
 
           # 2) Login com usuário inexistente (consulta auth.users): espera 400 invalid_credentials.
           auth=$(curl -s -o auth.txt -w '%{http_code}' --retry 3 --retry-delay 10 -X POST \
@@ -41,11 +42,12 @@ jobs:
             -d '{"email":"keepalive@example.invalid","password":"x"}') || true
           echo "AUTH HTTP $auth: $(head -c 200 auth.txt 2>/dev/null || true)"
 
-          ok=1
-          { [ "$rest" = 200 ] || grep -q 42501 rest.txt 2>/dev/null; } || ok=0
-          grep -q invalid_credentials auth.txt 2>/dev/null || ok=0
-          if [ "$ok" != 1 ]; then
-            echo "::error::Supabase não respondeu como esperado (REST $rest, AUTH $auth). O projeto pode estar pausado: abra supabase.com/dashboard e clique em Restore project."
+          if [ "$rpc" != 200 ] || ! grep -q invalid_credentials auth.txt 2>/dev/null; then
+            if [ "$rpc" = 404 ]; then
+              echo "::error::A função keepalive() não existe: rode supabase/migrations/005_keepalive.sql no SQL Editor."
+            else
+              echo "::error::Supabase não respondeu como esperado (RPC $rpc, AUTH $auth). O projeto pode estar pausado: abra supabase.com/dashboard e clique em Resume project."
+            fi
             exit 1
           fi
           echo "Supabase ativo."
