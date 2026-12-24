@@ -4,6 +4,34 @@ import { state, page, card, field, input, run, loadMe } from '../ctx.js';
 import { h, openDialog, confirmDialog, toast, initials } from '../ui.js';
 import { icon } from '../icons.js';
 
+/** Como chamar o lançamento rápido pelo celular, com o endereço pronto para copiar. */
+function quickCard() {
+  const base = `${location.origin}${location.pathname}#/lancar`;
+  const copy = (label, url) => h('button', {
+    type: 'button', class: 'btn ghost small',
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('Endereço copiado.');
+      } catch {
+        toast(url);
+      }
+    },
+  }, icon('clip', 16), h('span', {}, label));
+  return card('Lançar mais rápido', { sub: 'Abra o formulário de lançamento direto, sem procurar no app' },
+    h('div', { class: 'row-actions' }, copy('Copiar endereço', base), copy('Só receita', `${base}?tipo=receita`), copy('Só transferência', `${base}?tipo=transferencia`), copy('Por voz', `${base}?tipo=voz`)),
+    h('details', { class: 'pos-more', open: true }, h('summary', {}, 'No iPhone: três toques atrás do aparelho'),
+      h('ol', { class: 'steps' },
+        h('li', {}, 'Toque em "Copiar endereço" aqui em cima.'),
+        h('li', {}, 'Abra o app Atalhos, toque em +, procure a ação "Abrir URLs" e cole o endereço.'),
+        h('li', {}, 'Dê o nome "Lançar gasto" ao atalho e salve.'),
+        h('li', {}, 'Em Ajustes › Acessibilidade › Toque › Tocar Atrás › Toque Triplo, escolha "Lançar gasto".'),
+        h('li', {}, 'O formulário abre no Safari. Na primeira vez, entre com seu e-mail e senha.')),
+      h('p', { class: 'hint' }, 'Em iPhones com Botão de Ação, dá para usar o mesmo atalho em Ajustes › Botão de Ação › Atalho.')),
+    h('details', { class: 'pos-more' }, h('summary', {}, 'No Android'),
+      h('p', { class: 'small' }, 'Com o app instalado, segure o ícone e escolha Nova despesa, Nova receita ou Transferir. Você também pode arrastar uma dessas opções para a tela inicial.')));
+}
+
 export function passwordProblem(pw, email = '') {
   if (pw.length < 10) return 'A senha deve ter pelo menos 10 caracteres.';
   if (pw.length > 72) return 'A senha deve ter no máximo 72 caracteres.';
@@ -113,6 +141,7 @@ export async function renderAccount() {
           h('p', { class: 'small muted' }, `${state.houses.length} espaço(s): ${state.houses.map((x) => `${x.name} (${x.role === 'admin' ? 'admin' : 'colaborador'})`).join(', ')}`))),
       h('div', { class: 'row-actions' },
         h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { await sb.auth.signOut({ scope: 'global' }); } }, icon('logout', 16), h('span', {}, 'Sair de todos os dispositivos')))),
+      quickCard(),
       mfaCard,
       card('Senha', {}, pwForm),
       card('Outros espaços', {}, nhForm, h('div', { class: 'sep' }), joinForm)));

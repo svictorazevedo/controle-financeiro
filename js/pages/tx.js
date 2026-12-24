@@ -55,7 +55,14 @@ export function openTxDialog(src = null, defaults = {}) {
   const kind = segmented('kind', [
     { value: 'expense', label: 'Despesa', icon: 'arrow_out', cls: 'seg-expense' },
     { value: 'income', label: 'Receita', icon: 'arrow_in', cls: 'seg-income' },
+    ...(!tx && state.d.accounts.filter((a) => !a.archived).length > 1 ? [{ value: 'transfer', label: 'Transferir', icon: 'repeat' }] : []),
   ], type, (v) => {
+    if (v === 'transfer') {
+      const typed = f.amount.querySelector('input').value;
+      d.close();
+      openTransferDialog(typed);
+      return;
+    }
     type = v;
     syncType();
     paintCat('');
@@ -208,11 +215,11 @@ export function openTxDialog(src = null, defaults = {}) {
 }
 
 /** Transferência entre contas próprias: grava a despesa de uma e a entrada na outra (fora dos totais). */
-export function openTransferDialog() {
+export function openTransferDialog(amountText = '') {
   const live = state.d.accounts.filter((a) => !a.archived);
   const opts = live.map((a) => ({ value: a.id, label: a.name }));
   const f = {
-    amount: moneyInput('amount', { required: true }),
+    amount: moneyInput('amount', { required: true, value: amountText }),
     date: input('date', { type: 'date', required: true, value: localToday() }),
     from: select('from', opts, live.find((a) => a.kind !== 'credit')?.id ?? live[0]?.id ?? ''),
     to: select('to', opts, live.filter((a) => a.kind !== 'credit')[1]?.id ?? live[1]?.id ?? ''),
@@ -224,6 +231,7 @@ export function openTransferDialog() {
     h('p', { class: 'hint span-2' }, 'Muda o saldo das duas contas, mas não conta como gasto nem como receita. Para um cartão, abate a fatura.'),
     h('div', { class: 'dialog-actions span-2' }, save));
   const d = openDialog({ title: 'Transferir entre contas', body: form });
+  f.amount.querySelector('input').focus();
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const amount = parseMoney(f.amount.querySelector('input').value);

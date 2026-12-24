@@ -43,6 +43,7 @@ Navegador ──► GitHub Pages (HTML + JS, estático)
 | **Usuários** | Administradores e colaboradores (com ou sem login). **Permissão por tela**: sem acesso, ver ou editar. |
 | **Segurança** | Verificação em duas etapas (app autenticador). Quem ativa só acessa os dados com o código. |
 | **Configuração** | Nome, **moeda**, **logo** e **ícone** próprios; tema claro/escuro. |
+| **Lançamento rápido** (v3.10) | O endereço `#/lancar` abre direto o formulário (`?tipo=despesa`, `receita`, `transferencia` ou `voz`; `?texto=50 no mercado` já preenche). Serve para o Tocar Atrás e o Botão de Ação do iPhone (app Atalhos) e aparece ao segurar o ícone no Android. Nada é salvo sem tocar em Salvar. Passo a passo em **Minha conta**. |
 | **Celular** | Barra de navegação embaixo (Início, Lançamentos, **+**, Calendário, Mais) e microfone no topo. Os formulários sobem de baixo, como folhas (arraste para baixo para fechar). Lançamentos aparecem agrupados por dia, e tocar num item abre editar, duplicar e excluir. Filtros ficam recolhidos e as tabelas viram cartões. A descrição sugere lançamentos anteriores e já preenche categoria e conta. Dá para instalar o site na tela inicial. |
 | **Assistente de IA** | Chat sobre o mês: **Claude (Anthropic)**, APIs compatíveis com OpenAI e **Google Gemini**. |
 

@@ -1281,3 +1281,7 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
   .pl-bar { height: 84px; }
   .pl-facts strong { font-size: .84rem; }
 }
+
+/* Passo a passo (Minha conta › Lançar mais rápido) */
+.steps { margin: .6rem 0 0; padding-left: 1.25rem; display: grid; gap: .45rem; font-size: .92rem; color: var(--text-2); }
+.brand-mark:has(img) { background: none; }

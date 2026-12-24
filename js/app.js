@@ -21,7 +21,8 @@ import { renderCalendar } from './pages/calendar.js';
 import { renderAI } from './pages/ai.js';
 import { renderSettings } from './pages/settings.js';
 import { renderAccount, renderMfaChallenge, passwordProblem } from './pages/account.js';
-import { openTxDialog } from './pages/tx.js';
+import { openTxDialog, openTransferDialog } from './pages/tx.js';
+import { parseQuickLink } from './quicklink.js';
 import { openVoiceDialog } from './pages/voice.js';
 
 // ---------------------------------------------------------------- tema claro/escuro
@@ -226,7 +227,7 @@ function renderShell(route) {
   const house = state.d?.house;
   shell.brand.replaceChildren(...(house?.logo
     ? [h('img', { src: house.logo, alt: house.name, class: 'brand-logo' })]
-    : [h('span', { class: 'brand-mark' }, house?.icon ? h('img', { src: house.icon, alt: '' }) : icon('coins', 20)),
+    : [h('span', { class: 'brand-mark' }, house?.icon ? h('img', { src: house.icon, alt: '' }) : h('img', { src: 'icon.svg?v=3', alt: '' })),
       h('span', { class: 'brand-text' }, h('strong', {}, house?.name ?? 'Controle Financeiro'), h('small', {}, 'Controle financeiro'))]));
   clear(shell.nav);
   let group = null;
@@ -274,7 +275,7 @@ function authFrame(...content) {
   clear(app);
   app.append(h('div', { class: 'auth-wrap' },
     h('aside', { class: 'auth-hero', 'aria-hidden': 'true' },
-      h('div', { class: 'brand light' }, h('span', { class: 'brand-mark' }, icon('coins', 20)), h('span', { class: 'brand-text' }, h('strong', {}, 'Controle Financeiro'))),
+      h('div', { class: 'brand light' }, h('span', { class: 'brand-mark' }, h('img', { src: 'icon.svg?v=3', alt: '' })), h('span', { class: 'brand-text' }, h('strong', {}, 'Controle Financeiro'))),
       h('div', { class: 'hero-copy' },
         h('h2', {}, 'Suas finanças organizadas, num só lugar.'),
         h('ul', { class: 'hero-list' },
@@ -403,12 +404,28 @@ async function afterHouseChange(id) {
 
 // ---------------------------------------------------------------- roteador
 let rendering = null;
+let afterLogin = null;   // lançamento rápido pedido antes de entrar: abre logo depois do login
+
+/** #/lancar: mostra os lançamentos do mês e já abre o formulário pedido. */
+async function openQuick() {
+  const { kind, guess } = parseQuickLink(location.hash, localToday());
+  // Troca o endereço para recarregar a página não abrir o formulário de novo.
+  history.replaceState(null, '', '#/lancamentos');
+  await render();
+  if (!canEdit('lancamentos') || document.querySelector('dialog[open]')) return;
+  if (kind === 'transfer') return openTransferDialog();
+  if (kind === 'voice') return openVoiceDialog();
+  if (!guess) return openTxDialog(null, { type: kind });
+  const account = state.d.accounts.find((a) => !a.archived)?.id ?? null;
+  openTxDialog({ ...guess, amount_cents: guess.amount_cents ?? 0, account_id: guess.type === 'income' ? account : null, resident_id: state.houses.find((x) => x.id === state.houseId)?.residentId ?? null }, { copy: true, date: guess.date });
+}
 async function render() {
   let route = (location.hash.replace(/^#\/?/, '') || 'painel').split('?')[0];
   route = ALIASES[route] ?? route;
   try {
     if (!configured) return renderNotConfigured();
     if (state.recovering) return renderAuth('nova-senha');
+    if ((!state.user || state.needMfa) && route === 'lancar') afterLogin = location.hash;
     if (!state.user) return renderAuth(AUTH_ROUTES.includes(route) ? route : 'login');
     if (state.needMfa) {
       document.body.classList.add('auth');
@@ -429,6 +446,7 @@ async function render() {
       if (!state.d) $('#app').replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), 'Carregando…'));
       await loadHouse();
     }
+    if (route === 'lancar') return await openQuick();
     // Detalhamento do Painel: tela própria, sem item no menu (o Painel continua marcado).
     if (route === 'detalhe' && allowed('painel')) {
       renderShell('painel');
@@ -453,6 +471,10 @@ setRerender(render);
 async function start(hash) {
   await loadMe();
   state.d = null;
+  if (afterLogin && state.user && !state.needMfa) {
+    hash = afterLogin;
+    afterLogin = null;
+  }
   if (hash && location.hash !== hash) location.hash = hash;
   else render();
 }
