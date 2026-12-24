@@ -100,11 +100,11 @@ export async function renderAI() {
     paint();
   });
 
-  page('Assistente de IA', { subtitle: settings ? `${PROVIDERS[settings.provider]?.label ?? settings.provider} · ${settings.model}` : 'Análise das finanças com inteligência artificial' },
+  page('Assistente', { subtitle: settings ? `${PROVIDERS[settings.provider]?.label ?? settings.provider} · ${settings.model}` : 'Análise das finanças com inteligência artificial' },
     h('div', { class: 'ai-layout' },
       card('Conversa', { actions: settings ? reset : null, cls: 'chat-card' },
         settings ? h('div', { class: 'stack' }, chatBox, chatForm,
-          h('p', { class: 'hint' }, 'Ao perguntar, o resumo financeiro do mês (nomes, entradas, saídas, categorias, objetivos) vai para o provedor de IA. E-mails e senhas nunca são enviados.'))
+          h('p', { class: 'hint' }, 'Ao perguntar, o resumo financeiro do mês (nomes, receitas, despesas, categorias, objetivos) vai para o provedor de IA. E-mails e senhas nunca são enviados.'))
           : h('p', { class: 'muted' }, admin ? 'Configure a conexão ao lado para começar.' : 'Peça ao administrador para configurar a IA.')),
       config));
 }

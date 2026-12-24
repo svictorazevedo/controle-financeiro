@@ -6,9 +6,9 @@ import { h, openDialog, confirmDialog, menuButton, segmented, CURRENCIES, imageT
 import { icon } from '../icons.js';
 
 export const MODULES = [
-  ['painel', 'Painel', 'dashboard'], ['lancamentos', 'Lançamentos', 'receipt'], ['contas', 'Contas', 'bank'],
-  ['recorrentes', 'Fixos e recorrentes', 'repeat'], ['categorias', 'Categorias', 'tag'], ['orcamento', 'Orçamento', 'pie'],
-  ['metas', 'Metas', 'target'], ['relatorios', 'Relatórios', 'report'], ['calendario', 'Calendário', 'calendar'], ['ia', 'Assistente IA', 'sparkles'], ['compras', 'Compras', 'cart'],
+  ['painel', 'Início', 'home'], ['lancamentos', 'Lançamentos', 'receipt'], ['contas', 'Contas e cartões', 'bank'],
+  ['recorrentes', 'Contas fixas', 'repeat'], ['categorias', 'Categorias', 'tag'], ['orcamento', 'Limites e plano do ano', 'pie'],
+  ['metas', 'Metas', 'target'], ['relatorios', 'Relatórios', 'report'], ['calendario', 'Calendário', 'calendar'], ['ia', 'Assistente', 'sparkles'], ['compras', 'Cupons e preços', 'cart'],
 ];
 const LEVELS = [{ value: '0', label: 'Sem acesso' }, { value: '1', label: 'Ver' }, { value: '2', label: 'Editar' }];
 
@@ -34,7 +34,7 @@ function permissionsDialog(r) {
       }, label)));
   const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar permissões'));
   const form = h('form', { class: 'stack' }, presets, h('div', { class: 'perm-grid' }, ...rows),
-    h('p', { class: 'hint' }, icon('shield', 14), ' As permissões valem no banco de dados (RLS), não só nas telas. “Ver” lançamentos também vale para Contas, Calendário, Relatórios e Painel, que dependem desses dados.'),
+    h('p', { class: 'hint' }, icon('shield', 14), ' As permissões valem no banco de dados (RLS), não só nas telas. “Ver” lançamentos também vale para Contas e cartões, Calendário, Relatórios e Início, que dependem desses dados.'),
     h('div', { class: 'dialog-actions' }, save));
   const d = openDialog({ title: `Permissões de ${r.name}`, body: form, wide: true });
   form.addEventListener('submit', async (ev) => {
@@ -91,7 +91,7 @@ export async function renderSettings() {
   const t = routeParams().get('aba');
   if (t) tab = t;
   const d = state.d;
-  const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...[['geral', 'Identidade', 'home'], ['usuarios', 'Usuários e permissões', 'users'], ['perigo', 'Zona de perigo', 'alert']]
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...[['geral', 'Identidade', 'home'], ['usuarios', 'Usuários e permissões', 'users'], ['perigo', 'Excluir dados', 'alert']]
     .map(([k, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === k), class: tab === k ? 'active' : '', onclick: () => { tab = k; renderSettings(); } }, icon(ic, 16), label)));
 
   let body;
@@ -107,7 +107,7 @@ export async function renderSettings() {
     cur.addEventListener('change', paintEx);
     paintEx();
     const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
-    const form = h('form', { class: 'form-grid' }, field('Nome da casa / empresa', name), h('div', { class: 'field' }, h('label', { for: cur.id = 'f-cur' }, 'Moeda'), cur, example),
+    const form = h('form', { class: 'form-grid' }, field('Nome do espaço', name), h('div', { class: 'field' }, h('label', { for: cur.id = 'f-cur' }, 'Moeda'), cur, example),
       h('div', { class: 'dialog-actions span-2' }, save));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -170,12 +170,12 @@ export async function renderSettings() {
         r.id !== myResidentId() ? {
           label: 'Remover', icon: 'trash', danger: true,
           onclick: async () => {
-            if (!await confirmDialog(`Remover ${r.name}?`, { danger: true, confirmText: 'Remover', detail: 'As rendas e descontos pessoais dele são apagados; os lançamentos ficam como “da casa”.' })) return;
+            if (!await confirmDialog(`Remover ${r.name}?`, { danger: true, confirmText: 'Remover', detail: 'As receitas e despesas fixas dessa pessoa são apagadas; os lançamentos ficam como “Compartilhado”.' })) return;
             if (await run(null, () => q(sb.from('residents').delete().eq('id', r.id)), 'Usuário removido.')) await reload();
           },
         } : null,
       ]))));
-    const newName = input('name', { required: true, maxlength: 80, placeholder: 'Nome do usuário / morador' });
+    const newName = input('name', { required: true, maxlength: 80, placeholder: 'Nome da pessoa' });
     const add = h('button', { type: 'submit', class: 'btn' }, icon('plus', 18), h('span', {}, 'Adicionar'));
     const addForm = h('form', { class: 'inline' }, field('Novo usuário', newName), add);
     addForm.addEventListener('submit', async (ev) => {
@@ -187,9 +187,9 @@ export async function renderSettings() {
         h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
           h('thead', {}, h('tr', {}, h('th', {}, 'Usuário'), h('th', {}, 'Papel'), h('th', {}, 'Acesso'), h('th', {}, 'Permissões'), h('th', { class: 'act' }))),
           h('tbody', {}, ...rows))), inviteBox),
-      card('Adicionar usuário', { sub: 'Pessoas sem login (ex.: crianças) também podem ter rendas e lançamentos.' }, addForm));
+      card('Adicionar usuário', { sub: 'Pessoas sem login (ex.: crianças) também podem ter receitas e lançamentos.' }, addForm));
   } else {
-    body = card('Excluir esta casa/empresa', { cls: 'danger-card' },
+    body = card('Excluir este espaço', { cls: 'danger-card' },
       h('p', {}, 'Apaga todas as contas, lançamentos, comprovantes, orçamentos, metas e usuários dela. Não tem volta.'),
       h('button', {
         type: 'button', class: 'btn danger solid',
@@ -197,7 +197,7 @@ export async function renderSettings() {
           const typed = input('confirm', { required: true, autocomplete: 'off', placeholder: d.house.name });
           const go = h('button', { type: 'submit', class: 'btn danger solid' }, 'Excluir definitivamente');
           const fm = h('form', { class: 'stack' }, h('p', {}, 'Para confirmar, digite o nome: ', h('strong', {}, d.house.name)), typed, h('div', { class: 'dialog-actions' }, go));
-          const dd = openDialog({ title: 'Excluir casa/empresa', body: fm });
+          const dd = openDialog({ title: 'Excluir espaço', body: fm });
           fm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (typed.value !== d.house.name) return toast('O nome digitado não confere.', true);
@@ -215,7 +215,7 @@ export async function renderSettings() {
             }
           });
         },
-      }, icon('trash', 18), h('span', {}, 'Excluir casa/empresa')));
+      }, icon('trash', 18), h('span', {}, 'Excluir espaço')));
   }
   page('Configurações', { subtitle: d.house.name }, tabs, body);
 }

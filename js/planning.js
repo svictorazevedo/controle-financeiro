@@ -1,4 +1,4 @@
-// Planejamento por torneiras (funções puras, testadas em tests/planning.test.mjs).
+// Planejamento por prioridades (funções puras, testadas em tests/planning.test.mjs).
 // É só plano: nada daqui entra em saldos, lançamentos, orçamento ou relatórios.
 
 export const KINDS = [
@@ -31,7 +31,7 @@ const groups = (items, value) => {
   return g;
 };
 
-/** Plano do ano: 12 meses com entrada, gasto, sobra e acumulado; totais por torneira; compras sem mês. */
+/** Plano do ano: 12 meses com entrada, gasto, sobra e acumulado; totais por prioridade; compras sem mês. */
 export function planYear({ taps, items, incomes }, year) {
   const list = items.filter((i) => i.year === year);
   const inc = incomes.filter((i) => i.year === year);

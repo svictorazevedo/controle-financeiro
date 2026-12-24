@@ -19,7 +19,7 @@ export function miniCalendar(data, month, { onPick, selected = null } = {}) {
   for (let d = 1; d <= total; d++) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const info = days.get(date);
-    const label = info ? `${d}: entradas ${brl(info.income)}, saídas ${brl(info.expense)}` : String(d);
+    const label = info ? `${d}: receitas ${brl(info.income)}, despesas ${brl(info.expense)}` : String(d);
     grid.append(h('button', {
       type: 'button', class: `mc-day${date === today ? ' today' : ''}${date === selected ? ' sel' : ''}${info ? ' has' : ''}`,
       'aria-label': label, title: label, onclick: () => onPick?.(date),
@@ -78,9 +78,9 @@ function alerts(x, f, today) {
   else if (f.pace && f.lowest && f.lowest.likely < f.pace.perDay * 7) add(false, `Saldo aperta em ${dateShort(f.lowest.date)}`, `Previsão de ${brl(f.lowest.likely)} no ritmo atual`, to('projecao'));
   const soon = x.bills.filter((b) => b.date <= addDays(today, 15));
   if (soon.length) add(false, `${soon.length} conta(s) a vencer em 15 dias`, brl(soon.reduce((s, b) => s + b.amount, 0)), to('apagar'));
-  if (x.unassigned.length) add(false, `${x.unassigned.length} gastos para confirmar`, `${brl(x.toConfirm)} sem conta definida`, to('confirmar'));
+  if (x.unassigned.length) add(false, `${x.unassigned.length} despesas para confirmar`, `${brl(x.toConfirm)} sem conta definida`, to('confirmar'));
   const over = budgetStatus(state.d, state.month).rows.filter((r) => r.status === 'over');
-  if (over.length) add(true, 'Orçamento estourado', over.map((r) => r.category.name).join(', '), '#/orcamento');
+  if (over.length) add(true, 'Passou do limite', over.map((r) => r.category.name).join(', '), '#/orcamento');
   return out.length ? h('div', { class: 'hm-alerts' }, ...out) : null;
 }
 
@@ -91,7 +91,7 @@ function monthCard(real) {
   return block('', `Resultado de ${monthLabel(state.month, true)}`, null,
     h('div', { class: 'hm-big' }, amount(net, net < 0 ? 'neg' : 'pos')),
     h('p', { class: 'hm-sub' }, net < 0 ? 'Saiu mais do que entrou' : real.income ? `Sobrou ${pctText(net / real.income)} do que entrou` : 'Nada entrou ainda'),
-    bar('Recebi', real.income, 'in', to('receitas')), bar('Paguei', real.spent, 'out', to('gastos')));
+    bar('Receitas', real.income, 'in', to('receitas')), bar('Despesas', real.spent, 'out', to('gastos')));
 }
 
 function paceCard(today) {
@@ -103,7 +103,7 @@ function paceCard(today) {
   const before = old[Math.min(cur.length, old.length) - 1] ?? 0;
   const diff = total - before;
   const name = monthLabel(prev, true);
-  return block('w7', 'Quanto já gastei', to('gastos'),
+  return block('w7', 'Despesas do mês', to('gastos'),
     h('div', { class: 'hm-big' }, amount(total)),
     before ? h('p', { class: 'hm-sub' }, h('span', { class: `hm-delta ${diff > 0 ? 'up' : 'down'}` }, icon(diff > 0 ? 'up_trend' : 'down_trend', 14), brl(Math.abs(diff))), `${diff > 0 ? 'a mais' : 'a menos'} que em ${name} até o mesmo dia`)
       : h('p', { class: 'hm-sub' }, 'Sem mês anterior para comparar'),
@@ -125,7 +125,7 @@ function dueCard(x) {
 
 function projectedCard(months, pace) {
   const max = Math.max(...months.map((m) => m.total), 1);
-  return block('w7', 'Gastos previstos', to('projecao'),
+  return block('w7', 'Despesas previstas', to('projecao'),
     h('div', { class: 'hm-big' }, amount(months.reduce((s, m) => s + m.total, 0))),
     h('p', { class: 'hm-sub' }, `nos próximos ${months.length} meses`),
     h('div', { class: 'hm-cols' }, ...months.map((m) => h('div', { title: `Já cadastrado ${brl(m.known)} · dia a dia ${brl(m.everyday)}` }, h('span', { class: 'num' }, brlCompact(m.total).replace(/^R\$\s?/, '')),
@@ -139,8 +139,8 @@ function categoryCard(real) {
   const rest = cats.slice(4).reduce((s, c) => s + c.amount, 0);
   if (rest) top.push({ category: 'Demais categorias', amount: rest, color: 'var(--muted-mark)' });
   const rows = top.map((c, i) => ({ ...c, color: i < 4 ? PALETTE[i] : c.color }));
-  return block('w5', 'Para onde foi', to('gastos'),
-    rows.length ? h('div', { class: 'hm-split', 'aria-hidden': 'true' }, ...rows.map((c) => h('i', { style: { width: `${(c.amount / real.spent) * 100}%`, background: c.color } }))) : h('p', { class: 'hm-sub' }, 'Nenhum gasto pago neste mês'),
+  return block('w5', 'Despesas por categoria', to('gastos'),
+    rows.length ? h('div', { class: 'hm-split', 'aria-hidden': 'true' }, ...rows.map((c) => h('i', { style: { width: `${(c.amount / real.spent) * 100}%`, background: c.color } }))) : h('p', { class: 'hm-sub' }, 'Nenhuma despesa paga neste mês'),
     h('ul', { class: 'hm-cats' }, ...rows.map((c) => h('li', {}, h('i', { style: { background: c.color } }), h('span', { class: 'ell' }, c.category), h('small', {}, pctText(c.amount / real.spent)), amount(c.amount)))));
 }
 
@@ -152,10 +152,10 @@ export async function renderDashboard() {
   const f = balanceForecast(d, today, sameDayIn(today, 3));
   const budget = budgetStatus(d, state.month);
   const goals = (d.savingsGoals ?? []).filter((g) => !g.archived).map((g) => ({ g, p: goalProgress(g, d.deposits ?? [], today) })).filter((g) => g.p.status !== 'done').slice(0, 3);
-  page('Painel', {}, h('div', { class: 'hm' }, ...[
+  page('Início', {}, h('div', { class: 'hm' }, ...[
     hero(real, f, today), h('div', { class: 'hm-side' }, monthCard(real), alerts(x, f, today)),
     paceCard(today), dueCard(x), projectedCard(monthlyForecast(d, today, 6), f.pace), categoryCard(real),
-    budget.planned && perm('orcamento') ? block('w7', 'Orçamento do mês', '#/orcamento', h('div', { class: 'hm-big' }, amount(budget.spent)), h('p', { class: 'hm-sub' }, `de ${brl(budget.planned)} planejados`),
+    budget.planned && perm('orcamento') ? block('w7', 'Limites do mês', '#/orcamento', h('div', { class: 'hm-big' }, amount(budget.spent)), h('p', { class: 'hm-sub' }, `de ${brl(budget.planned)} planejados`),
       progress(budget.spent / budget.planned, budget.spent > budget.planned ? 'over' : 'ok')) : null,
     goals.length && perm('metas') ? block('w5', 'Metas', '#/metas', h('ul', { class: 'goal-list' }, ...goals.map(({ g, p }) => h('li', {},
       h('div', { class: 'bl-top' }, h('strong', {}, g.name), h('span', { class: 'num' }, pctText(p.ratio))), progress(p.ratio, p.status === 'late' ? 'over' : 'ok', g.color))))) : null,

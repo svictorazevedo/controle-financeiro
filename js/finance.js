@@ -2,7 +2,7 @@
 // Tudo em centavos (inteiros); percentuais em pontos-base (1000 = 10%); datas 'AAAA-MM-DD'; meses 'AAAA-MM'.
 //
 // Dois tipos de movimento:
-//  - lançamentos (tabela transactions): entradas e saídas com data, conta e categoria;
+//  - lançamentos (tabela transactions): entradas e despesas com data, conta e categoria;
 //  - automáticos: rendas fixas (incomes) e descontos automáticos (recurring), que "acontecem"
 //    sozinhos todo mês no dia informado (dia 1 se não houver).
 
@@ -95,7 +95,7 @@ export function automaticFor(data, month) {
     out.push({
       id: `auto:i:${i.id}:${month}`, source: 'auto', origin: 'income', refId: i.id, type: 'income',
       date: incomeDate(i, month), description: i.description, amount: Number(i.amount_cents),
-      detail: i.kind === 'recurring' ? 'Renda fixa' : 'Renda prevista',
+      detail: i.kind === 'recurring' ? 'Receita fixa' : 'Receita prevista',
       residentId: i.resident_id, accountId: i.account_id ?? null, categoryId: i.category_id ?? null,
     });
   }
@@ -108,7 +108,7 @@ export function automaticFor(data, month) {
     if (r.mode === 'percent') {
       base ??= incomeBase(data, month);
       amount = applyPercent(r.resident_id ? (base.byResident.get(r.resident_id) ?? 0) : base.total, r.percent_bp);
-      detail = `${pct(r.percent_bp)} da renda`;
+      detail = `${pct(r.percent_bp)} da receita`;
     } else {
       amount = Number(r.amount_cents);
       detail = occ.installment ? `Parcela ${occ.installment}/${r.installments}` : 'Fixo mensal';
@@ -124,7 +124,7 @@ export function automaticFor(data, month) {
 }
 
 /**
- * Transferência entre contas próprias (payment_method = 'transfer'): uma saída numa conta e uma entrada na outra.
+ * Transferência entre contas próprias (payment_method = 'transfer'): uma despesa numa conta e uma entrada na outra.
  * Mexe no saldo de cada conta, mas não é gasto nem renda: fica fora de todos os totais.
  */
 export const isTransfer = (x) => (x.paymentMethod ?? x.payment_method) === 'transfer';
@@ -171,16 +171,16 @@ export function monthSummary(data, month) {
 
   const all = movements(data, `${month}-01`, dateFor(month, 31));
   const automatic = all.filter((x) => x.source === 'auto' && x.type === 'expense').map((a) => ({
-    ...a, resident: a.residentId ? resName.get(a.residentId) : 'Casa', category: catLabel(a.categoryId),
+    ...a, resident: a.residentId ? resName.get(a.residentId) : 'Compartilhado', category: catLabel(a.categoryId),
   }));
   const incomes = all.filter((x) => x.source === 'auto' && x.type === 'income').map((i) => ({
     ...i, resident: resName.get(i.residentId) ?? '—', kind: data.incomes.find((x) => x.id === i.refId)?.kind,
   }));
   const incomeTx = all.filter((x) => x.source === 'tx' && x.type === 'income').map((t) => ({
-    ...t, resident: t.residentId ? resName.get(t.residentId) ?? 'Ex-morador' : 'Casa', category: catLabel(t.categoryId),
+    ...t, resident: t.residentId ? resName.get(t.residentId) ?? 'Pessoa removida' : 'Compartilhado', category: catLabel(t.categoryId),
   })).reverse();
   const expenses = all.filter((x) => x.source === 'tx' && x.type === 'expense').map((e) => ({
-    ...e, resident: e.residentId ? resName.get(e.residentId) ?? 'Ex-morador' : 'Casa', category: catLabel(e.categoryId),
+    ...e, resident: e.residentId ? resName.get(e.residentId) ?? 'Pessoa removida' : 'Compartilhado', category: catLabel(e.categoryId),
   })).reverse();
 
   const base = incomeBase(data, month);
@@ -211,9 +211,9 @@ export function monthSummary(data, month) {
   return {
     month,
     totals: {
-      income: totalIncome,             // ENTRADAS DO MÊS (fixas + lançadas)
+      income: totalIncome,             // RECEITAS DO MÊS (fixas + lançadas)
       incomeLaunched: incomeTx.reduce((s, i) => s + i.amount, 0),
-      expenses: totalExpenses,         // SAÍDAS DO MÊS (lançadas + automáticas)
+      expenses: totalExpenses,         // DESPESAS DO MÊS (lançadas + automáticas)
       expensesLaunched: totalLaunched,
       automatic: totalAutomatic,
       balance: totalIncome - totalExpenses,
@@ -223,7 +223,7 @@ export function monthSummary(data, month) {
   };
 }
 
-/** Entradas x saídas dos últimos n meses (até o mês informado). */
+/** Receitas x despesas dos últimos n meses (até o mês informado). */
 export function trend(data, month, n = 6) {
   const out = [];
   for (let k = n - 1; k >= 0; k--) {
@@ -247,7 +247,7 @@ function firstMonth(data) {
 }
 
 /**
- * Saldo de cada conta numa data: saldo inicial + entradas − saídas (lançadas e automáticas) até a data.
+ * Saldo de cada conta numa data: saldo inicial + entradas − despesas (lançadas e automáticas) até a data.
  * Movimentos sem conta aparecem numa linha "Sem conta" (id null), para o total bater.
  */
 export function accountBalances(data, date) {
@@ -475,7 +475,7 @@ export function realPosition(data, month, today) {
 /**
  * EXPECTATIVA: o que ainda há para pagar e o que está reservado.
  *  - bills: faturas e lançamentos futuros já conhecidos (todos) e fixos automáticos até o fim do mês que vem;
- *  - unassigned: saídas já lançadas sem conta — não dá para saber se foram pagas;
+ *  - unassigned: despesas já lançadas sem conta — não dá para saber se foram pagas;
  *  - debts: cartões sem fechamento/vencimento cadastrados (dívida sem data);
  *  - reserved: o que foi guardado em metas de economia.
  */
@@ -574,7 +574,7 @@ export function budgetFor(budgets, categoryId, month) {
     ?? budgets.find((b) => b.category_id === categoryId && !b.month) ?? null;
 }
 
-/** Planejado x realizado por categoria de saída (a mãe soma as subcategorias). */
+/** Planejado x realizado por categoria de despesa (a mãe soma as subcategorias). */
 export function budgetStatus(data, month) {
   const realized = new Map();
   for (const mv of movements(data, `${month}-01`, dateFor(month, 31))) {
@@ -665,21 +665,21 @@ const money = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', curr
 /** Resumo em texto enviado à IA (sem e-mails ou dados de login). */
 export function buildContext(houseName, s, fmt = money) {
   const L = [];
-  L.push(`Casa: ${houseName} | Mês: ${s.month}`);
-  L.push(`ENTRADAS DO MÊS: ${fmt(s.totals.income)} (fixas ${fmt(s.totals.income - s.totals.incomeLaunched)} + lançadas ${fmt(s.totals.incomeLaunched)})`);
-  L.push(`SAÍDAS DO MÊS: ${fmt(s.totals.expenses)} (lançadas ${fmt(s.totals.expensesLaunched)} + automáticas ${fmt(s.totals.automatic)})`);
-  L.push(`SALDO DO MÊS: ${fmt(s.totals.balance)}`, '', 'Moradores:');
+  L.push(`Espaço: ${houseName} | Mês: ${s.month}`);
+  L.push(`RECEITAS DO MÊS: ${fmt(s.totals.income)} (fixas ${fmt(s.totals.income - s.totals.incomeLaunched)} + lançadas ${fmt(s.totals.incomeLaunched)})`);
+  L.push(`DESPESAS DO MÊS: ${fmt(s.totals.expenses)} (lançadas ${fmt(s.totals.expensesLaunched)} + automáticas ${fmt(s.totals.automatic)})`);
+  L.push(`SALDO DO MÊS: ${fmt(s.totals.balance)}`, '', 'Pessoas:');
   for (const r of s.residents) {
-    L.push(`- ${r.name}: renda ${fmt(r.income)}, gastos individuais ${fmt(r.spent)}`);
+    L.push(`- ${r.name}: receita ${fmt(r.income)}, gastos individuais ${fmt(r.spent)}`);
     for (const g of r.goals) L.push(`    objetivo "${g.name}": ${pct(g.percentBp)} = ${fmt(g.target)}`);
   }
-  L.push('', 'Saídas por categoria:');
+  L.push('', 'Despesas por categoria:');
   for (const c of s.expensesByCategory) L.push(`- ${c.category}: ${fmt(c.amount)}`);
-  L.push('', 'Descontos automáticos:');
+  L.push('', 'Despesas automáticas:');
   for (const a of s.automatic) L.push(`- ${a.description} (${a.category}, ${a.resident}): ${fmt(a.amount)} — ${a.detail}`);
-  L.push('', 'Entradas lançadas:');
+  L.push('', 'Receitas lançadas:');
   for (const e of s.incomeTx.slice(0, 50)) L.push(`- ${e.date} ${e.description} (${e.category}, ${e.resident}): ${fmt(e.amount)}`);
-  L.push('', 'Saídas lançadas (até 150 mais recentes):');
+  L.push('', 'Despesas lançadas (até 150 mais recentes):');
   for (const e of s.expenses.slice(0, 150)) L.push(`- ${e.date} ${e.description} (${e.category}, ${e.resident}): ${fmt(e.amount)}`);
   return L.join('\n');
 }

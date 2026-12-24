@@ -75,7 +75,7 @@ test('tendência de 6 meses e utilidades', () => {
 
 test('contexto da IA tem os totais e não tem e-mails', () => {
   const ctx = buildContext('Casa', monthSummary(data, '2026-03'));
-  assert.match(ctx, /ENTRADAS DO MÊS: R\$\s?8\.000,00/);
-  assert.match(ctx, /SAÍDAS DO MÊS: R\$\s?3\.200,00/);
+  assert.match(ctx, /RECEITAS DO MÊS: R\$\s?8\.000,00/);
+  assert.match(ctx, /DESPESAS DO MÊS: R\$\s?3\.200,00/);
   assert.doesNotMatch(ctx, /@/);
 });

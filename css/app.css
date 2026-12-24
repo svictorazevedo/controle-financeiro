@@ -1242,7 +1242,7 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
   .hm-cols { gap: .4rem; } .hm-cols span { font-size: .72rem; }
 }
 
-/* Planejamento por torneiras (v3.9) */
+/* Planejamento por prioridades (v3.9) */
 .pl-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1rem; }
 .pl-top .dt-tabs { min-width: 0; }
 .pl-top select { width: auto; flex: none; }

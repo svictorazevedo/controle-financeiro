@@ -36,9 +36,9 @@ const AUTH_MSG = [
 ];
 const DB_MSG = {
   goals_over_100: 'A soma dos objetivos não pode passar de 100% da renda.',
-  need_one_admin: 'A casa precisa de pelo menos um administrador com login.',
+  need_one_admin: 'O espaço precisa de pelo menos um administrador com login.',
   invalid_invite: 'Código de convite inválido ou expirado.',
-  already_member: 'Você já faz parte dessa casa.',
+  already_member: 'Você já faz parte desse espaço.',
   too_many_attempts: 'Muitas tentativas de convite. Aguarde uma hora.',
   too_many_houses: 'Limite de 10 casas por conta.',
   resident_has_login: 'Esse morador já tem login.',

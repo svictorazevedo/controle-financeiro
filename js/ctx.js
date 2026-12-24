@@ -34,7 +34,7 @@ export async function loadMe() {
     }
   } catch { /* sem MFA disponível */ }
   const rows = await q(sb.from('residents').select('id, role, house_id, houses(name)').eq('user_id', state.user.id));
-  state.houses = rows.map((r) => ({ id: r.house_id, name: r.houses?.name ?? 'Casa', role: r.role, residentId: r.id }))
+  state.houses = rows.map((r) => ({ id: r.house_id, name: r.houses?.name ?? 'Meu espaço', role: r.role, residentId: r.id }))
     .sort((a, b) => a.name.localeCompare(b.name));
   if (!state.houses.some((x) => x.id === state.houseId)) state.houseId = state.houses[0]?.id ?? null;
 }
@@ -95,7 +95,7 @@ export const perm = (module) => permOf(myResident(), module);
 export const canEdit = (module) => perm(module) === 2;
 
 // ---------------------------------------------------------------- nomes
-export const residentName = (id) => (id ? state.d.residents.find((r) => r.id === id)?.name ?? 'Ex-morador' : 'Casa');
+export const residentName = (id) => (id ? state.d.residents.find((r) => r.id === id)?.name ?? 'Pessoa removida' : 'Compartilhado');
 export const accountName = (id) => (id ? state.d.accounts.find((a) => a.id === id)?.name ?? 'Conta removida' : 'Sem conta');
 export function category(id) {
   return state.d.categories.find((c) => c.id === id) ?? null;
@@ -114,7 +114,7 @@ export function categoryChip(id) {
 
 // ---------------------------------------------------------------- opções de formulário
 export const residentsOptions = (withHouse) => [
-  ...(withHouse ? [{ value: '', label: 'Casa (compartilhado)' }] : []),
+  ...(withHouse ? [{ value: '', label: 'Compartilhado' }] : []),
   ...state.d.residents.filter((r) => isAdmin() || r.id === myResidentId()).map((r) => ({ value: r.id, label: r.name })),
 ];
 export const accountOptions = (withNone = false) => [

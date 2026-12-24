@@ -21,7 +21,7 @@ function limitDialog(category) {
   const remove = h('button', { type: 'button', class: 'btn ghost danger-text' }, 'Remover limite');
   const form = h('form', { class: 'stack' },
     h('p', { class: 'cat-chip lg' }, h('i', { style: { background: category.color } }), category.name),
-    seg, field('Limite de gasto', amount, { hint: 'Inclui subcategorias, lançamentos e descontos automáticos.' }),
+    seg, field('Limite de gasto', amount, { hint: 'Inclui subcategorias, lançamentos e despesas automáticas.' }),
     h('div', { class: 'dialog-actions' }, (specific || def) ? remove : null, save));
   const d = openDialog({ title: 'Limite da categoria', body: form });
   form.addEventListener('submit', async (ev) => {
@@ -85,7 +85,7 @@ export async function renderBudget() {
     })));
 
   const over = bs.rows.filter((r) => r.status === 'over');
-  page('Orçamento', {
+  page('Limites de gastos', {
     subtitle: `Planejado x realizado em ${monthLabel(state.month)}`,
     actions: [edit ? h('button', { type: 'button', class: 'btn ghost', onclick: copyPrev }, icon('layers', 18), h('span', {}, 'Copiar do mês anterior')) : null],
   },
@@ -93,8 +93,8 @@ export async function renderBudget() {
     h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('pie', 20)), h('span', { class: 'kpi-label' }, 'Planejado')), h('div', { class: 'kpi-value num' }, brl(bs.planned)), h('div', { class: 'kpi-sub' }, `${bs.rows.filter((r) => r.planned).length} categoria(s) com limite`)),
     h('section', { class: 'card kpi out' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('arrow_out', 20)), h('span', { class: 'kpi-label' }, 'Realizado')), h('div', { class: 'kpi-value num' }, brl(bs.spent)), h('div', { class: 'kpi-sub' }, bs.planned ? `${pctText(bs.spent / bs.planned)} do planejado` : '—')),
     h('section', { class: `card kpi ${available < 0 ? 'neg' : 'pos'}` }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('wallet', 20)), h('span', { class: 'kpi-label' }, 'Disponível')), h('div', { class: 'kpi-value num' }, brl(available)), h('div', { class: 'kpi-sub' }, available < 0 ? 'Orçamento estourado' : 'Ainda pode gastar')),
-    h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('alert', 20)), h('span', { class: 'kpi-label' }, 'Fora do orçamento')), h('div', { class: 'kpi-value num' }, brl(bs.unbudgeted)), h('div', { class: 'kpi-sub' }, 'Gastos em categorias sem limite'))),
+    h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('alert', 20)), h('span', { class: 'kpi-label' }, 'Sem limite definido')), h('div', { class: 'kpi-value num' }, brl(bs.unbudgeted)), h('div', { class: 'kpi-sub' }, 'Gastos em categorias sem limite'))),
   over.length ? h('div', { class: 'alert warn' }, icon('alert', 18), h('span', {}, `Acima do limite: ${over.map((r) => `${r.category.name} (+${brl(-r.remaining)})`).join(', ')}.`)) : null,
-  card(null, { cls: 'flush' }, rows.length ? h('div', { class: 'table-wrap' }, table) : emptyState('tag', 'Nenhuma categoria de saída', 'Crie categorias em Categorias.')),
+  card(null, { cls: 'flush' }, rows.length ? h('div', { class: 'table-wrap' }, table) : emptyState('tag', 'Nenhuma categoria de despesa', 'Crie categorias em Categorias.')),
   h('p', { class: 'hint' }, '“Todo mês” vale para todos os meses; “Só neste mês” substitui o padrão apenas no mês escolhido. Subcategorias somam na categoria-mãe.'));
 }

@@ -20,15 +20,15 @@ function body(date) {
   if (!c.salary) {
     return h('div', { class: 'empty small' }, h('div', { class: 'empty-ico' }, icon('repeat', 24)),
       h('strong', {}, 'Cadastre seu salário para ver o ciclo'),
-      h('p', {}, 'Em Fixos e recorrentes › Nova renda fixa, escolha "No último dia útil do mês" (ou o dia em que cai). Cada salário vira um ciclo até o próximo, e o sistema mostra de qual salário saiu cada gasto.'),
-      perm('recorrentes') ? h('a', { class: 'btn small ghost', href: '#/recorrentes' }, 'Cadastrar renda fixa') : null);
+      h('p', {}, 'Em Contas fixas › Nova receita fixa, escolha "No último dia útil do mês" (ou o dia em que cai). Cada salário vira um ciclo até o próximo, e o sistema mostra de qual salário saiu cada gasto.'),
+      perm('recorrentes') ? h('a', { class: 'btn small ghost', href: '#/recorrentes' }, 'Cadastrar receita fixa') : null);
   }
   const current = today >= c.start && today <= c.end;
   const ratio = c.income ? Math.min((c.spent + c.toPay) / c.income, 1.5) : 0;
   const upcoming = c.pending.slice(0, 8);
   return h('div', { class: 'cycle' },
     h('div', { class: 'today-grid' },
-      stat('Entrou no ciclo', brl(c.income), 'pos', `${c.incomes.length} entrada(s)`),
+      stat('Entrou no ciclo', brl(c.income), 'pos', `${c.incomes.length} receita(s)`),
       stat(current ? 'Já saiu' : 'Saiu', brl(c.spent), 'neg', `${c.done.length} pagamento(s)`),
       stat('Ainda vai sair', brl(c.toPay), '', `${c.pending.length} até ${dateShort(c.end)}`),
       stat('Sobra prevista', brl(c.left), c.left < 0 ? 'neg' : 'pos',
@@ -47,7 +47,7 @@ function body(date) {
         c.byVia.length ? h('ul', { class: 'budget-list' }, ...c.byVia.map((v) => h('li', {},
           h('div', { class: 'bl-top' }, h('span', { class: 'cat-chip' }, icon(VIA_ICON[v.via] ?? 'coins', 14), VIA[v.via] ?? v.via), h('span', { class: 'num' }, brl(v.amount))),
           progress(c.income ? v.amount / c.income : 0, 'ok'))))
-          : h('p', { class: 'muted small' }, 'Nenhuma saída ainda.'))),
+          : h('p', { class: 'muted small' }, 'Nenhuma despesa ainda.'))),
     h('p', { class: 'hint' }, 'Cada gasto conta no ciclo do dia em que o dinheiro sai: Pix, débito e dinheiro no dia; cartão no vencimento da fatura. ',
       `Usado até agora: ${c.income ? pctText((c.spent) / c.income) : '—'} do que entrou.`));
 }

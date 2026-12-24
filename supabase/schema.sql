@@ -558,13 +558,13 @@ begin
   select h, c.name, 'expense', c.color, true from (values
     ('Moradia', '#2a78d6'), ('Contas (água, luz, internet)', '#eb6834'), ('Mercado', '#1baf7a'),
     ('Alimentação fora', '#eda100'), ('Transporte', '#e87ba4'), ('Saúde', '#008300'), ('Educação', '#6250d6'),
-    ('Lazer', '#e34948'), ('Vestuário', '#2a78d6'), ('Dízimo e ofertas', '#eb6834'), ('Assinaturas', '#1baf7a'),
+    ('Lazer', '#e34948'), ('Vestuário', '#2a78d6'), ('Dízimo/Doações', '#eb6834'), ('Assinaturas', '#1baf7a'),
     ('Pets', '#eda100'), ('Cuidados pessoais', '#e87ba4'), ('Presentes', '#008300'), ('Outros', '#73726c')) as c(name, color)
   on conflict do nothing;
   insert into public.categories (house_id, name, type, color, is_default)
   select h, c.name, 'income', c.color, true from (values
     ('Salário', '#2a78d6'), ('Freelance e extras', '#1baf7a'), ('Rendimentos', '#6250d6'),
-    ('Reembolsos', '#eda100'), ('Outras entradas', '#73726c')) as c(name, color)
+    ('Reembolsos', '#eda100'), ('Outras receitas', '#73726c')) as c(name, color)
   on conflict do nothing;
 end $$;
 revoke execute on function public.seed_house(uuid) from public, anon, authenticated;

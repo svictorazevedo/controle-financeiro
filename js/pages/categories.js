@@ -1,4 +1,4 @@
-// Categorias e subcategorias de entrada e de saída, com cor.
+// Categorias e subcategorias de entrada e de despesa, com cor.
 import { sb, q } from '../api.js';
 import { state, page, card, canEdit, isAdmin, field, input, select, colorPicker, houseRow, run, reload, emptyState } from '../ctx.js';
 import { categoryTree } from '../finance.js';
@@ -20,7 +20,7 @@ function categoryDialog(c = null, { type = 'expense', parentId = null } = {}) {
   };
   paintParent(c?.parent_id ?? parentId);
   const color = colorPicker('color', c?.color);
-  const typeSeg = segmented('ctype', [{ value: 'expense', label: 'Saída', cls: 'seg-expense' }, { value: 'income', label: 'Entrada', cls: 'seg-income' }], t, (v) => {
+  const typeSeg = segmented('ctype', [{ value: 'expense', label: 'Despesa', cls: 'seg-expense' }, { value: 'income', label: 'Receita', cls: 'seg-income' }], t, (v) => {
     t = v;
     paintParent('');
   });
@@ -72,7 +72,7 @@ function column(type, title, iconName) {
 
 export async function renderCategories() {
   page('Categorias', {
-    subtitle: 'Organize entradas e saídas; subcategorias somam na categoria principal',
-  }, h('div', { class: 'grid cols-2' }, column('expense', 'Saídas', 'arrow_out'), column('income', 'Entradas', 'arrow_in')),
+    subtitle: 'Organize receitas e despesas; subcategorias somam na categoria principal',
+  }, h('div', { class: 'grid cols-2' }, column('expense', 'Despesas', 'arrow_out'), column('income', 'Receitas', 'arrow_in')),
   h('p', { class: 'hint' }, isAdmin() ? 'Ao excluir uma categoria, os lançamentos dela ficam “Sem categoria”.' : 'Apenas administradores excluem categorias.'));
 }

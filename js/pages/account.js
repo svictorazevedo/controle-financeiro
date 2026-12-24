@@ -94,7 +94,7 @@ export async function renderAccount() {
   });
   const newHouse = input('name', { required: true, maxlength: 80, placeholder: 'Ex.: Casa da praia, Minha empresa' });
   const nhBtn = h('button', { class: 'btn ghost', type: 'submit' }, 'Criar');
-  const nhForm = h('form', { class: 'inline' }, field('Nova casa/empresa', newHouse), nhBtn);
+  const nhForm = h('form', { class: 'inline' }, field('Novo espaço', newHouse), nhBtn);
   nhForm.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const id = await run(nhBtn, () => q(sb.rpc('create_house', { p_name: newHouse.value, p_my_name: name })), 'Criada!');
@@ -110,12 +110,12 @@ export async function renderAccount() {
     h('div', { class: 'grid cols-2' },
       card(null, { cls: 'profile-card' }, h('div', { class: 'profile' }, h('span', { class: 'avatar lg' }, initials(name)),
         h('div', {}, h('strong', {}, name), h('p', { class: 'muted' }, user.email),
-          h('p', { class: 'small muted' }, `${state.houses.length} casa(s)/empresa(s): ${state.houses.map((x) => `${x.name} (${x.role === 'admin' ? 'admin' : 'colaborador'})`).join(', ')}`))),
+          h('p', { class: 'small muted' }, `${state.houses.length} espaço(s): ${state.houses.map((x) => `${x.name} (${x.role === 'admin' ? 'admin' : 'colaborador'})`).join(', ')}`))),
       h('div', { class: 'row-actions' },
         h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { await sb.auth.signOut({ scope: 'global' }); } }, icon('logout', 16), h('span', {}, 'Sair de todos os dispositivos')))),
       mfaCard,
       card('Senha', {}, pwForm),
-      card('Outras casas/empresas', {}, nhForm, h('div', { class: 'sep' }), joinForm)));
+      card('Outros espaços', {}, nhForm, h('div', { class: 'sep' }), joinForm)));
 }
 
 /** Tela de código 2FA depois do login com senha. */

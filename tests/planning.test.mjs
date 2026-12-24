@@ -1,4 +1,4 @@
-// v3.8: planejamento por torneiras.
+// v3.8: planejamento por prioridades.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planYear, itemYear, itemInMonth, itemDone, fitStatus } from '../js/planning.js';
@@ -20,7 +20,7 @@ test('cabe, no limite e passou', () => {
   assert.deepEqual([fitStatus(0, 100), fitStatus(89, 100), fitStatus(90, 100), fitStatus(100, 100), fitStatus(101, 100), fitStatus(5, 0)], ['empty', 'ok', 'tight', 'tight', 'over', 'over']);
 });
 
-test('plano do ano: meses, acumulado, torneiras e pendências', () => {
+test('plano do ano: meses, acumulado, prioridades e pendências', () => {
   const p = planYear({
     taps: [{ id: 'b', position: 1 }, { id: 'a', position: 0 }],
     items: [it('Luz', 'fixed', 100, 1, 12), it('TV', 'once', 500, 2, null, 'b'), it('Box', 'once', 300, null, null, 'b'), it('Carro', 'once', null, null, null, 'b'), { ...it('Outro ano', 'fixed', 999, 1, 12), year: 2028 }],

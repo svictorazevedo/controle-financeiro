@@ -14,19 +14,19 @@ export function labels(data) {
       return p ? `${p.name} › ${c.name}` : c.name;
     },
     account: (id) => (id ? acc.get(id) ?? 'Conta removida' : 'Sem conta'),
-    resident: (id) => (id ? res.get(id) ?? 'Ex-morador' : 'Casa'),
+    resident: (id) => (id ? res.get(id) ?? 'Pessoa removida' : 'Compartilhado'),
   };
 }
 
 export const REPORTS = [
-  { id: 'entradas', title: 'Entradas', desc: 'Todas as entradas do período, lançadas e fixas.', params: ['period'] },
-  { id: 'saidas', title: 'Saídas', desc: 'Todas as saídas do período, lançadas e automáticas.', params: ['period'] },
-  { id: 'mensal', title: 'Entradas x saídas mensal', desc: 'Comparação mês a mês no período.', params: ['period'] },
-  { id: 'proximas-entradas', title: 'Próximas entradas', desc: 'O que vai entrar nos próximos dias.', params: ['ahead'] },
-  { id: 'proximas-saidas', title: 'Próximas saídas', desc: 'Contas e parcelas a pagar nos próximos dias.', params: ['ahead'] },
-  { id: 'totais-12', title: 'Totais mensais (12 meses)', desc: 'Entradas, saídas, resultado e acumulado.', params: ['month'] },
+  { id: 'entradas', title: 'Receitas', desc: 'Todas as receitas do período, lançadas e fixas.', params: ['period'] },
+  { id: 'saidas', title: 'Despesas', desc: 'Todas as despesas do período, lançadas e automáticas.', params: ['period'] },
+  { id: 'mensal', title: 'Receitas x despesas por mês', desc: 'Comparação mês a mês no período.', params: ['period'] },
+  { id: 'proximas-entradas', title: 'Próximas receitas', desc: 'O que vai entrar nos próximos dias.', params: ['ahead'] },
+  { id: 'proximas-saidas', title: 'Próximas despesas', desc: 'Contas e parcelas a pagar nos próximos dias.', params: ['ahead'] },
+  { id: 'totais-12', title: 'Totais mensais (12 meses)', desc: 'Receitas, despesas, resultado e acumulado.', params: ['month'] },
   { id: 'extrato', title: 'Extrato por conta', desc: 'Movimentos de uma conta com saldo dia a dia.', params: ['account', 'period'] },
-  { id: 'categorias', title: 'Saídas por categoria', desc: 'Para onde foi o dinheiro no período.', params: ['period'] },
+  { id: 'categorias', title: 'Despesas por categoria', desc: 'Para onde foi o dinheiro no período.', params: ['period'] },
 ];
 
 const listColumns = [
@@ -57,7 +57,7 @@ export function buildReport(id, data, p) {
       const type = id === 'entradas' ? 'income' : 'expense';
       const mvs = movements(data, p.from, p.to).filter((m) => m.type === type);
       return {
-        title: id === 'entradas' ? 'Entradas' : 'Saídas', subtitle: period, columns: listColumns, rows: listRows(data, mvs, L),
+        title: id === 'entradas' ? 'Receitas' : 'Despesas', subtitle: period, columns: listColumns, rows: listRows(data, mvs, L),
         footer: { description: `${mvs.length} lançamento(s)`, amount: mvs.reduce((s, m) => s + m.amount, 0) },
       };
     }
@@ -75,13 +75,13 @@ export function buildReport(id, data, p) {
       const t = rows.reduce((a, r) => ({ income: a.income + r.income, expense: a.expense + r.expense }), { income: 0, expense: 0 });
       const columns = [
         { key: 'month', label: 'Mês', type: 'month' },
-        { key: 'income', label: 'Entradas', type: 'money', align: 'right' },
-        { key: 'expense', label: 'Saídas', type: 'money', align: 'right' },
+        { key: 'income', label: 'Receitas', type: 'money', align: 'right' },
+        { key: 'expense', label: 'Despesas', type: 'money', align: 'right' },
         { key: 'balance', label: 'Resultado', type: 'money', align: 'right', signed: true },
       ];
       if (id === 'totais-12') columns.push({ key: 'cumulative', label: 'Acumulado', type: 'money', align: 'right', signed: true });
       return {
-        title: id === 'mensal' ? 'Entradas x saídas mensal' : 'Totais mensais — 12 meses',
+        title: id === 'mensal' ? 'Receitas x despesas por mês' : 'Totais mensais — 12 meses',
         subtitle: id === 'mensal' ? period : `${from} a ${to}`, columns, rows, chart: true,
         footer: { month: 'Total', income: t.income, expense: t.expense, balance: t.income - t.expense, cumulative: acc },
       };
@@ -92,7 +92,7 @@ export function buildReport(id, data, p) {
       const end = addDays(p.today, p.ahead);
       const mvs = movements(data, p.today, end).filter((m) => m.type === type);
       return {
-        title: id === 'proximas-entradas' ? 'Próximas entradas' : 'Próximas saídas',
+        title: id === 'proximas-entradas' ? 'Próximas receitas' : 'Próximas despesas',
         subtitle: `De ${p.today} a ${end} (${p.ahead} dias)`,
         columns: [...listColumns.slice(0, 4), { key: 'origin', label: 'Origem', type: 'text' }, listColumns[5]],
         rows: mvs.map((m) => ({ ...listRows(data, [m], L)[0], origin: m.source === 'auto' ? 'Automático' : 'Lançado' })),
@@ -142,7 +142,7 @@ export function buildReport(id, data, p) {
       const total = mvs.reduce((s, m) => s + m.amount, 0);
       const rows = [...map.values()].sort((a, b) => b.amount - a.amount).map((r) => ({ ...r, share: total ? r.amount / total : 0 }));
       return {
-        title: 'Saídas por categoria', subtitle: period,
+        title: 'Despesas por categoria', subtitle: period,
         columns: [
           { key: 'category', label: 'Categoria', type: 'text', swatch: 'color' },
           { key: 'count', label: 'Lançamentos', type: 'int', align: 'right' },

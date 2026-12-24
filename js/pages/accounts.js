@@ -19,7 +19,7 @@ function accountDialog(acc = null, presetKind = null) {
   const payOpts = [{ value: '', label: `Padrão (${defaultPayAccount(state.d)?.name ?? 'primeira conta corrente'})` },
     ...state.d.accounts.filter((a) => !a.archived && a.kind !== 'credit' && a.id !== acc?.id).map((a) => ({ value: a.id, label: a.name }))];
   const f = {
-    name: input('name', { required: true, maxlength: 60, value: acc?.name ?? '', placeholder: kind0 === 'credit' ? 'Ex.: Roxinho, Cartão da Ana' : 'Ex.: Nubank, Itaú, Carteira' }),
+    name: input('name', { required: true, maxlength: 60, value: acc?.name ?? '', placeholder: kind0 === 'credit' ? 'Ex.: Cartão principal, Cartão adicional' : 'Ex.: Nubank, Itaú, Carteira' }),
     kind: select('kind', ACCOUNT_KINDS, kind0),
     opening: moneyInput('opening', { value: acc ? centsToInput(Number(acc.opening_cents)) : '0,00' }),
     closing: input('closing', { type: 'number', min: 1, max: 31, inputmode: 'numeric', placeholder: 'Ex.: 3', value: acc?.closing_day ?? '' }),
@@ -152,15 +152,15 @@ export async function renderAccounts() {
       h('div', { class: 'acc-balance' }, h('span', {}, cc ? 'Total a pagar (todas as faturas)' : a ? 'Saldo atual' : 'A confirmar (não entra no saldo)'),
         h('strong', { class: `num ${r.balance < 0 ? 'neg' : ''}` }, brl(cc ? -r.balance : r.balance))),
       cc ? invoiceStats(a) : h('dl', { class: 'acc-stats' },
-        h('div', {}, h('dt', {}, `Entradas em ${monthLabel(state.month, true)}`), h('dd', { class: 'num pos' }, brl(fl.income))),
-        h('div', {}, h('dt', {}, `Saídas em ${monthLabel(state.month, true)}`), h('dd', { class: 'num neg' }, brl(fl.expense))),
+        h('div', {}, h('dt', {}, `Receitas em ${monthLabel(state.month, true)}`), h('dd', { class: 'num pos' }, brl(fl.income))),
+        h('div', {}, h('dt', {}, `Despesas em ${monthLabel(state.month, true)}`), h('dd', { class: 'num neg' }, brl(fl.expense))),
         h('div', {}, h('dt', {}, 'Previsto no fim do mês'), h('dd', { class: 'num' }, brl(proj)))),
       a?.kind === 'credit' && !cc && edit ? h('button', { type: 'button', class: 'link', onclick: () => accountDialog(a) }, icon('clock', 16), 'Informar fechamento e vencimento') : null,
       cc ? h('button', { type: 'button', class: 'link', onclick: () => invoicesDialog(a) }, icon('receipt', 16), 'Ver faturas')
         : a ? h('a', { class: 'link', href: `#/relatorios?r=extrato&conta=${a.id}` }, icon('report', 16), 'Ver extrato') : null);
   });
 
-  page('Contas', {
+  page('Contas e cartões', {
     subtitle: 'Saldos calculados a partir do saldo inicial e de todos os lançamentos',
     actions: [
       canEdit('lancamentos') && d.accounts.filter((a) => !a.archived).length > 1 ? h('button', { type: 'button', class: 'btn ghost', onclick: () => openTransferDialog() }, icon('repeat', 18), h('span', {}, 'Transferir')) : null,

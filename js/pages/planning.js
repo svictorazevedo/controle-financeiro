@@ -1,4 +1,4 @@
-// Planejamento por torneiras: o que se pretende gastar no ano, por prioridade, comparado com o que deve entrar.
+// Planejamento por prioridades: o que se pretende gastar no ano, por prioridade, comparado com o que deve entrar.
 // Só plano: nada daqui mexe em saldo, lançamento, orçamento ou relatório.
 import { sb, q } from '../api.js';
 import { state, page, card, canEdit, field, input, select, moneyInput, colorPicker, houseRow, run, reload, routeParams, emptyState } from '../ctx.js';
@@ -15,7 +15,7 @@ const STATUS = {
   ok: ['Cabe no mês', 'check', 'good'], tight: ['No limite', 'alert', 'warn'], over: ['Passou do que entra', 'alert', 'bad'], empty: ['Nada planejado', 'minus', 'muted'],
 };
 const PAID = { pending: 'Pendente', partial: 'Pago em parte', paid: 'Pago' };
-const VIEWS = [['resumo', 'Resumo'], ['torneiras', 'Torneiras e gastos'], ['entradas', 'Entradas']];
+const VIEWS = [['resumo', 'Resumo'], ['prioridades', 'Prioridades e despesas'], ['receitas', 'Receitas']];
 const ui = { year: null, month: null, kind: '' };   // escolhas guardadas enquanto o app está aberto
 
 const plan = () => state.d.plan;
@@ -38,14 +38,14 @@ function tapDialog(tap = null) {
     color: colorPicker('color', tap?.color),
   };
   const btn = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
-  const form = h('form', { class: 'stack' }, field('Nome da torneira', f.name), field('Quando abrir ou fechar', f.hint, { hint: 'Uma frase para lembrar a prioridade dela.' }),
+  const form = h('form', { class: 'stack' }, field('Nome da prioridade', f.name), field('Regra', f.hint, { hint: 'Uma frase para lembrar quando gastar aqui e quando segurar.' }),
     field('Cor', f.color), h('div', { class: 'dialog-actions' }, btn));
-  const d = openDialog({ title: tap ? 'Editar torneira' : 'Nova torneira', body: form });
+  const d = openDialog({ title: tap ? 'Editar prioridade' : 'Nova prioridade', body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const row = { name: f.name.value.trim(), hint: f.hint.value.trim() || null, color: f.color.querySelector('input:checked')?.value ?? null };
     if (!tap) row.position = Math.min(Math.max(-1, ...plan().taps.map((t) => t.position)) + 1, 999);
-    if (await save(btn, 'plan_taps', row, tap?.id, 'Torneira salva.')) {
+    if (await save(btn, 'plan_taps', row, tap?.id, 'Prioridade salva.')) {
       d.close();
       await reload();
     }
@@ -54,7 +54,7 @@ function tapDialog(tap = null) {
 
 function itemDialog(it = null, tapId = null) {
   const taps = planYear(plan(), ui.year).byTap.map((x) => x.tap);
-  if (!taps.length) return toast('Crie uma torneira primeiro.', true);
+  if (!taps.length) return toast('Crie uma prioridade primeiro.', true);
   const f = {
     name: input('name', { required: true, maxlength: 120, value: it?.name ?? '', placeholder: 'Ex.: Conta de luz' }),
     tap: select('tap', taps.map((t) => ({ value: t.id, label: t.name })), it?.tap_id ?? tapId ?? taps[0].id),
@@ -63,7 +63,7 @@ function itemDialog(it = null, tapId = null) {
     start: select('start', monthOpts(), String(it?.start_month ?? 1)),
     end: select('end', monthOpts(), String(it?.end_month ?? 12)),
     month: select('month', monthOpts('Ainda não sei'), it && !isMonthly(it.kind) ? String(it.start_month ?? '') : ''),
-    note: input('note', { maxlength: 300, value: it?.note ?? '', placeholder: 'Por que está nesta torneira?' }),
+    note: input('note', { maxlength: 300, value: it?.note ?? '', placeholder: 'Por que está nesta prioridade?' }),
     status: select('status', Object.entries(PAID).map(([value, label]) => ({ value, label })), it?.status ?? 'pending'),
     paid: moneyInput('paid', { value: it?.paid_cents != null ? centsToInput(Number(it.paid_cents)) : '' }),
   };
@@ -82,11 +82,11 @@ function itemDialog(it = null, tapId = null) {
   f.status.addEventListener('change', sync);
   sync();
   const btn = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
-  const form = h('form', { class: 'form-grid' }, field('Gasto', f.name, { cls: 'span-2' }), field('Torneira', f.tap), field('Tipo', f.kind),
+  const form = h('form', { class: 'form-grid' }, field('Despesa', f.name, { cls: 'span-2' }), field('Prioridade', f.tap), field('Tipo', f.kind),
     amountF, monthF, ...range, field('Observação', f.note, { cls: 'span-2' }), field('Situação no plano', f.status), paidF,
     h('p', { class: 'hint span-2' }, 'Marcar como pago só atualiza o plano. Não cria lançamento nem muda o saldo.'),
     h('div', { class: 'dialog-actions span-2' }, btn));
-  const d = openDialog({ title: it ? 'Editar gasto planejado' : `Novo gasto planejado em ${ui.year}`, body: form });
+  const d = openDialog({ title: it ? 'Editar despesa planejada' : `Nova despesa planejada em ${ui.year}`, body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const text = f.amount.querySelector('input').value.trim();
@@ -103,7 +103,7 @@ function itemDialog(it = null, tapId = null) {
       name: f.name.value.trim(), tap_id: f.tap.value, kind: f.kind.value, amount_cents: cents, start_month: start, end_month: end,
       note: f.note.value.trim() || null, status: f.status.value, paid_cents: paid, year: it?.year ?? ui.year,
     };
-    if (await save(btn, 'plan_items', row, it?.id, 'Gasto salvo no plano.')) {
+    if (await save(btn, 'plan_items', row, it?.id, 'Despesa salva no plano.')) {
       d.close();
       await reload();
     }
@@ -116,14 +116,14 @@ function incomeDialog(inc = null) {
   const val = (c) => c.querySelector('input');
   const repeat = h('button', { type: 'button', class: 'btn small ghost', onclick: () => cells.forEach((c) => { val(c).value = val(cells[0]).value; }) }, icon('layers', 16), h('span', {}, 'Repetir janeiro em todos os meses'));
   const btn = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
-  const form = h('form', { class: 'form-grid' }, field('Fonte de renda', name, { cls: 'span-2' }), h('div', { class: 'span-2' }, repeat),
+  const form = h('form', { class: 'form-grid' }, field('Fonte da receita', name, { cls: 'span-2' }), h('div', { class: 'span-2' }, repeat),
     ...cells.map((c, i) => field(MES[i], c)), h('div', { class: 'dialog-actions span-2' }, btn));
-  const d = openDialog({ title: inc ? 'Editar entrada prevista' : `Nova entrada prevista em ${ui.year}`, body: form });
+  const d = openDialog({ title: inc ? 'Editar receita prevista' : `Nova receita prevista em ${ui.year}`, body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const values = cells.map((c) => (val(c).value.trim() ? parseMoney(val(c).value, { allowZero: true }) : 0));
     if (values.some((v) => v === null || Number.isNaN(v))) return toast('Há um valor inválido. Use o formato 125,90', true);
-    if (await save(btn, 'plan_incomes', { name: name.value.trim(), month_cents: values, year: inc?.year ?? ui.year }, inc?.id, 'Entrada salva no plano.')) {
+    if (await save(btn, 'plan_incomes', { name: name.value.trim(), month_cents: values, year: inc?.year ?? ui.year }, inc?.id, 'Receita salva no plano.')) {
       d.close();
       await reload();
     }
@@ -143,7 +143,7 @@ function yearBars(p) {
 function yearCard(p) {
   const over = p.months.filter((x) => x.status === 'over').length;
   const fact = (label, value, cls = '') => h('div', {}, h('span', {}, label), h('strong', { class: `num ${cls}` }, value));
-  return h('section', { class: 'hm-hero' }, h('header', {}, h('h2', {}, `Planejado para gastar em ${p.year}`), h('a', { href: '#/planejamento?v=torneiras' }, `${p.items.length} gastos`, icon('right', 16))),
+  return h('section', { class: 'hm-hero' }, h('header', {}, h('h2', {}, `Planejado para gastar em ${p.year}`), h('a', { href: '#/planejamento?v=prioridades' }, `${p.items.length} despesas`, icon('right', 16))),
     h('div', { class: 'hm-balance' }, amount(p.total)),
     h('div', { class: 'pl-facts' }, fact('Deve entrar', brl(p.income)), fact(p.left < 0 ? 'Falta no ano' : 'Sobra no ano', brl(Math.abs(p.left)), p.left < 0 ? 'neg' : 'pos'),
       fact('Não cabem', over === 1 ? '1 mês' : `${over} meses`, over ? 'neg' : '')),
@@ -163,18 +163,18 @@ function monthResult(p, m, name) {
 function resumo(p) {
   const m = p.months[ui.month - 1];
   const name = MONTHS[m.m - 1];
-  const alert = (title, text) => h('a', { class: 'hm-alert', href: '#/planejamento?v=torneiras' }, icon('alert', 20), h('span', {}, h('strong', {}, title), text), icon('right', 16));
+  const alert = (title, text) => h('a', { class: 'hm-alert', href: '#/planejamento?v=prioridades' }, icon('alert', 20), h('span', {}, h('strong', {}, title), text), icon('right', 16));
   const taps = p.byTap.map((t) => ({ name: t.tap.name, color: t.tap.color ?? 'var(--muted-mark)', v: t.month(m.m) }));
   const share = (v) => (m.planned ? v / m.planned : 0);
-  const kinds = [['Gastos fixos', m.byKind.fixed], ['Gastos variáveis', m.byKind.variable], ['Dívidas', m.byKind.debt], ['Compras únicas e anuais', m.byKind.once + m.byKind.yearly]];
+  const kinds = [['Despesas fixas', m.byKind.fixed], ['Despesas variáveis', m.byKind.variable], ['Dívidas', m.byKind.debt], ['Compras únicas e anuais', m.byKind.once + m.byKind.yearly]];
   return h('div', { class: 'hm' },
     yearCard(p),
     h('div', { class: 'hm-side' }, monthResult(p, m, name), p.undated.length || p.noValue.length ? h('div', { class: 'hm-alerts' },
-      p.undated.length ? alert(`${p.undated.length} compras sem mês`, `${brl(p.undatedTotal)} fora dos meses`) : null, p.noValue.length ? alert(`${p.noValue.length} gastos sem valor`, p.noValue.map((i) => i.name).join(', ')) : null) : null),
-    block('w7', `Torneiras em ${name}`, '#/planejamento?v=torneiras',
+      p.undated.length ? alert(`${p.undated.length} compras sem mês`, `${brl(p.undatedTotal)} fora dos meses`) : null, p.noValue.length ? alert(`${p.noValue.length} despesas sem valor`, p.noValue.map((i) => i.name).join(', ')) : null) : null),
+    block('w7', `Prioridades em ${name}`, '#/planejamento?v=prioridades',
       h('div', { class: 'hm-split', 'aria-hidden': 'true' }, ...taps.filter((t) => t.v).map((t) => h('i', { style: { width: `${share(t.v) * 100}%`, background: t.color } }))),
       h('ul', { class: 'hm-cats' }, ...taps.map((t) => h('li', {}, h('i', { style: { background: t.color } }), h('span', { class: 'ell' }, t.name), h('small', {}, pctText(share(t.v))), amount(t.v))))),
-    block('w5', `Tipos de gasto em ${name}`, null, h('ul', { class: 'hm-cats' }, ...kinds.map(([label, v]) => h('li', {}, h('span', { class: 'ell' }, label), h('small', {}, pctText(share(v))), amount(v))))));
+    block('w5', `Tipos de despesa em ${name}`, null, h('ul', { class: 'hm-cats' }, ...kinds.map(([label, v]) => h('li', {}, h('span', { class: 'ell' }, label), h('small', {}, pctText(share(v))), amount(v))))));
 }
 
 function when(it) {
@@ -182,10 +182,10 @@ function when(it) {
   return it.start_month === 1 && it.end_month === 12 ? 'o ano todo' : it.start_month === it.end_month ? MES[it.start_month - 1] : `${MES[it.start_month - 1]} a ${MES[it.end_month - 1]}`;
 }
 
-function torneiras(p, edit) {
+function prioridades(p, edit) {
   const kindSel = select('fkind', [{ value: '', label: 'Todos os tipos' }, ...KINDS], ui.kind);
   kindSel.addEventListener('change', () => { ui.kind = kindSel.value; renderPlanning(); });
-  if (!p.byTap.length) return card(null, {}, emptyState('filter', 'Nenhuma torneira ainda', 'Crie uma torneira para cada nível de prioridade, do que não pode faltar até o supérfluo.', edit ? h('button', { class: 'btn', type: 'button', onclick: () => tapDialog() }, 'Nova torneira') : null));
+  if (!p.byTap.length) return card(null, {}, emptyState('layers', 'Nenhuma prioridade ainda', 'Crie um grupo para cada nível, do que não pode faltar até o supérfluo.', edit ? h('button', { class: 'btn', type: 'button', onclick: () => tapDialog() }, 'Nova prioridade') : null));
   const swap = async (a, b) => {
     const order = p.byTap.map((x) => x.tap);
     [order[a], order[b]] = [order[b], order[a]];
@@ -199,13 +199,13 @@ function torneiras(p, edit) {
     return h('section', { class: 'card pl-tap', style: { '--c': t.tap.color ?? 'var(--muted-mark)' } },
       h('header', { class: 'card-head' }, h('div', {}, h('h2', {}, t.tap.name), t.tap.hint ? h('p', { class: 'card-sub' }, t.tap.hint) : null),
         edit ? menuButton([
-          { label: 'Novo gasto aqui', icon: 'plus', onclick: () => itemDialog(null, t.tap.id) }, { label: 'Editar torneira', icon: 'pencil', onclick: () => tapDialog(t.tap) },
+          { label: 'Nova despesa aqui', icon: 'plus', onclick: () => itemDialog(null, t.tap.id) }, { label: 'Editar prioridade', icon: 'pencil', onclick: () => tapDialog(t.tap) },
           i ? { label: 'Subir', icon: 'arrow_out', onclick: () => swap(i, i - 1) } : null, i < p.byTap.length - 1 ? { label: 'Descer', icon: 'arrow_in', onclick: () => swap(i, i + 1) } : null,
-          { label: 'Excluir', icon: 'trash', danger: true, onclick: () => (inUse ? toast('Mova ou exclua os gastos desta torneira antes.', true) : remove('plan_taps', t.tap.id, `Excluir a torneira "${t.tap.name}"?`)) },
+          { label: 'Excluir', icon: 'trash', danger: true, onclick: () => (inUse ? toast('Mova ou exclua as despesas desta prioridade antes.', true) : remove('plan_taps', t.tap.id, `Excluir a prioridade "${t.tap.name}"?`)) },
         ]) : null),
-      h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} gasto(s) · ${brl(t.done)} já pagos no plano`)),
+      h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} despesa(s) · ${brl(t.done)} já pagas no plano`)),
       progress(t.total ? t.done / t.total : 0, 'ok', t.tap.color),
-      h('details', { class: 'pos-more', open: !!ui.kind }, h('summary', {}, `Ver ${items.length} gasto(s)`),
+      h('details', { class: 'pos-more', open: !!ui.kind }, h('summary', {}, `Ver ${items.length} despesa(s)`),
         h('ul', { class: 'mv-list' }, ...items.map((it) => {
           const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, it.name), it.status === 'pending' ? null : h('span', { class: 'tag' }, PAID[it.status])),
             h('span', { class: 'mv-meta' }, `${kindLabel(it.kind)} · ${when(it)}${isMonthly(it.kind) && it.amount_cents ? ` · ${brl(Number(it.amount_cents))} por mês` : ''}`)),
@@ -217,15 +217,15 @@ function torneiras(p, edit) {
   }));
 }
 
-function entradas(p, edit) {
-  if (!p.incomes.length) return card(null, {}, emptyState('arrow_in', 'Nenhuma entrada prevista', 'Informe quanto deve entrar em cada mês para saber se o plano cabe.', edit ? h('button', { class: 'btn', type: 'button', onclick: () => incomeDialog() }, 'Nova entrada') : null));
-  return card(`Entradas previstas em ${p.year}: ${brl(p.income)}`, { sub: 'Só para o plano. Não altera as rendas fixas do app.' }, h('ul', { class: 'mv-list' }, ...p.incomes.map((inc) => {
+function receitas(p, edit) {
+  if (!p.incomes.length) return card(null, {}, emptyState('arrow_in', 'Nenhuma receita prevista', 'Informe quanto deve entrar em cada mês para saber se o plano cabe.', edit ? h('button', { class: 'btn', type: 'button', onclick: () => incomeDialog() }, 'Nova receita') : null));
+  return card(`Receitas previstas em ${p.year}: ${brl(p.income)}`, { sub: 'Só para o plano. Não altera as receitas fixas do app.' }, h('ul', { class: 'mv-list' }, ...p.incomes.map((inc) => {
     const v = inc.month_cents.map(Number);
     const months = v.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
     const meta = !months.length ? 'sem valores' : months.length === 12 && v.every((x) => x === v[0]) ? `${brl(v[0])} por mês` : months.map((i) => `${MES[i]} ${brl(v[i])}`).join(' · ');
     const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, inc.name), h('span', { class: 'mv-meta' }, meta)), h('span', { class: 'mv-val num' }, brl(v.reduce((s, x) => s + x, 0)))];
     return edit ? h('li', { class: 'pl-item' }, h('button', { type: 'button', class: 'mv tap', onclick: () => incomeDialog(inc) }, ...inner),
-      menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => incomeDialog(inc) }, { label: 'Excluir', icon: 'trash', danger: true, onclick: () => remove('plan_incomes', inc.id, `Excluir a entrada "${inc.name}" do plano?`) }])) : h('li', { class: 'mv' }, ...inner);
+      menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => incomeDialog(inc) }, { label: 'Excluir', icon: 'trash', danger: true, onclick: () => remove('plan_incomes', inc.id, `Excluir a receita "${inc.name}" do plano?`) }])) : h('li', { class: 'mv' }, ...inner);
   })));
 }
 
@@ -245,12 +245,12 @@ export async function renderPlanning() {
     ui.month = ui.year === thisYear ? Number(today.slice(5, 7)) : 1;
     renderPlanning();
   });
-  const action = !edit ? [] : view === 'entradas' ? [['Nova entrada', () => incomeDialog(), 'btn']] : [['Nova torneira', () => tapDialog(), 'btn ghost'], ['Novo gasto', () => itemDialog(), 'btn']];
-  page('Planejamento', {
+  const action = !edit ? [] : view === 'receitas' ? [['Nova receita', () => incomeDialog(), 'btn']] : [['Nova prioridade', () => tapDialog(), 'btn ghost'], ['Nova despesa', () => itemDialog(), 'btn']];
+  page('Plano do ano', {
     subtitle: 'Só plano: não mexe no saldo nem nos lançamentos',
     actions: action.map(([label, fn, cls]) => h('button', { type: 'button', class: cls, onclick: fn }, icon('plus', 18), h('span', {}, label))),
   },
   h('div', { class: 'pl-top' }, h('nav', { class: 'dt-tabs', 'aria-label': 'Planejamento' }, ...VIEWS.map(([k, label]) => h('a', { href: `#/planejamento?v=${k}`, 'aria-current': k === view ? 'page' : null }, label))), yearSel),
-  view === 'resumo' ? (p.items.length || p.incomes.length ? resumo(p) : card(null, {}, emptyState('filter', `Nenhum plano para ${ui.year}`, 'Crie as torneiras, cadastre os gastos previstos e quanto deve entrar.')))
-    : view === 'torneiras' ? torneiras(p, edit) : entradas(p, edit));
+  view === 'resumo' ? (p.items.length || p.incomes.length ? resumo(p) : card(null, {}, emptyState('layers', `Nenhum plano para ${ui.year}`, 'Crie as prioridades, cadastre as despesas previstas e quanto deve entrar.')))
+    : view === 'prioridades' ? prioridades(p, edit) : receitas(p, edit));
 }

@@ -51,11 +51,11 @@ function flowView(type) {
   const total = sum(events);
   const out = type === 'expense';
   return [
-    card(`${out ? 'Pago' : 'Recebido'} em ${monthLabel(state.month)}: ${brl(total)}`, { sub: 'Por categoria' },
+    card(`${out ? 'Despesas' : 'Receitas'} em ${monthLabel(state.month)}: ${brl(total)}`, { sub: 'Por categoria' },
       events.length ? h('ul', { class: 'budget-list' }, ...byCategory(events).map((c) => h('li', {},
         h('div', { class: 'bl-top' }, h('span', {}, c.category), h('span', { class: 'num' }, `${brl(c.amount)} · ${pctText(c.amount / total)}`)), progress(c.amount / total, 'ok', c.color)))) : none('Nada neste mês.')),
     out ? cycleCard() : null,
-    card('Recebido x pago', { sub: 'Últimos 6 meses' }, trendChart(Array.from({ length: 6 }, (_, k) => {
+    card('Receitas x despesas', { sub: 'Últimos 6 meses' }, trendChart(Array.from({ length: 6 }, (_, k) => {
       const month = addMonths(state.month, k - 5);
       const r = realPosition(state.d, month, localToday());
       return { month, income: r.income, expenses: r.spent };
@@ -106,11 +106,11 @@ function forecastView() {
   const f = balanceForecast(state.d, today, sameDayIn(today, 3));
   const months = monthlyForecast(state.d, today, 6);
   return [
-    card('Como a projeção é calculada', {}, h('p', {}, `Parte dos ${brl(f.start)} que estão nas contas hoje, soma as rendas cadastradas e desconta as faturas, os fixos e os lançamentos futuros.`),
+    card('Como a projeção é calculada', {}, h('p', {}, `Parte dos ${brl(f.start)} que estão nas contas hoje, soma as receitas cadastradas e desconta as faturas, as contas fixas e os lançamentos futuros.`),
       f.pace ? h('p', {}, `Também desconta ${brl(f.pace.perDay)} por dia, a média do que saiu das contas e das compras à vista no cartão nos últimos ${f.pace.days} dias. Um gasto grande que não se repete aumenta essa média.`)
         : h('p', {}, 'Com pelo menos 14 dias de lançamentos, também passa a descontar a sua média de gastos por dia.')),
     card('Mês a mês', { cls: 'dt-table' }, h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), ...['Vai entrar', 'Já cadastrado', 'Dia a dia', 'Total a gastar', 'Saldo no fim'].map((t) => h('th', { class: 'num' }, t)))),
+      h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), ...['Receitas', 'Já cadastrado', 'Dia a dia', 'Total a gastar', 'Saldo no fim'].map((t) => h('th', { class: 'num' }, t)))),
       h('tbody', {}, ...months.map((m) => h('tr', {}, h('td', { class: 'nowrap' }, monthLabel(m.month)), ...[m.income, m.known, m.everyday, m.total].map((v) => h('td', { class: 'num nowrap' }, brl(v))),
         h('td', { class: `num nowrap ${m.balance < 0 ? 'neg' : ''}` }, brl(m.balance)))))))),
     card('O que já está cadastrado nos próximos 3 meses', {}, f.flow.length ? h('ul', { class: 'mv-list' }, ...f.flow.map((e) => row(e, dateShort(e.date), { future: true }))) : none('Nada cadastrado.')),
@@ -125,13 +125,13 @@ function confirmView() {
 }
 
 const VIEWS = [
-  ['saldo', 'Saldo', balanceView], ['gastos', 'Gastos', () => flowView('expense')], ['receitas', 'Receitas', () => flowView('income')],
+  ['saldo', 'Saldo', balanceView], ['gastos', 'Despesas', () => flowView('expense')], ['receitas', 'Receitas', () => flowView('income')],
   ['apagar', 'A pagar', payView], ['projecao', 'Projeção', forecastView], ['confirmar', 'A confirmar', confirmView],
 ];
 
 export async function renderDetail() {
   const v = VIEWS.find((x) => x[0] === routeParams().get('v')) ?? VIEWS[0];
-  page('Detalhamento', { actions: [h('a', { class: 'btn ghost compact', href: '#/painel' }, icon('left', 18), h('span', {}, 'Painel'))] },
+  page('Detalhamento', { actions: [h('a', { class: 'btn ghost compact', href: '#/painel' }, icon('left', 18), h('span', {}, 'Início'))] },
     h('nav', { class: 'dt-tabs', 'aria-label': 'Detalhamento' }, ...VIEWS.map(([key, label]) => h('a', { href: `#/detalhe?v=${key}`, 'aria-current': key === v[0] ? 'page' : null }, label))),
     h('div', { class: 'grid dt' }, ...v[2]().filter(Boolean)));
   document.querySelector('.dt-tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

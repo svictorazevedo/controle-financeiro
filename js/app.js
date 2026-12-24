@@ -38,18 +38,18 @@ const isDark = () => document.documentElement.dataset.theme === 'dark';
 // ---------------------------------------------------------------- rotas
 // [rota, rótulo, ícone, módulo de permissão (null = sempre), grupo]
 const ROUTES = [
-  ['painel', 'Painel', 'dashboard', 'painel', 'Visão geral', renderDashboard],
+  ['painel', 'Início', 'home', 'painel', 'Visão geral', renderDashboard],
   ['calendario', 'Calendário', 'calendar', 'calendario', 'Visão geral', renderCalendar],
   ['lancamentos', 'Lançamentos', 'receipt', 'lancamentos', 'Movimentação', renderTransactions],
-  ['compras', 'Compras', 'cart', 'compras', 'Movimentação', renderShopping],
-  ['contas', 'Contas', 'bank', 'contas', 'Movimentação', renderAccounts],
-  ['recorrentes', 'Fixos e recorrentes', 'repeat', 'recorrentes', 'Movimentação', renderRecurring],
-  ['planejamento', 'Torneiras', 'filter', 'orcamento', 'Planejamento', renderPlanning],
-  ['orcamento', 'Orçamento', 'pie', 'orcamento', 'Planejamento', renderBudget],
+  ['compras', 'Cupons e preços', 'cart', 'compras', 'Movimentação', renderShopping],
+  ['contas', 'Contas e cartões', 'bank', 'contas', 'Movimentação', renderAccounts],
+  ['recorrentes', 'Contas fixas', 'repeat', 'recorrentes', 'Movimentação', renderRecurring],
+  ['planejamento', 'Plano do ano', 'layers', 'orcamento', 'Planejamento', renderPlanning],
+  ['orcamento', 'Limites de gastos', 'pie', 'orcamento', 'Planejamento', renderBudget],
   ['metas', 'Metas', 'target', 'metas', 'Planejamento', renderGoals],
   ['categorias', 'Categorias', 'tag', 'categorias', 'Planejamento', renderCategories],
   ['relatorios', 'Relatórios', 'report', 'relatorios', 'Análise', renderReports],
-  ['ia', 'Assistente IA', 'sparkles', 'ia', 'Análise', renderAI],
+  ['ia', 'Assistente', 'sparkles', 'ia', 'Análise', renderAI],
   ['configuracoes', 'Configurações', 'settings', 'admin', 'Sistema', renderSettings],
   ['conta', 'Minha conta', 'user', null, 'Sistema', renderAccount],
 ];
@@ -84,7 +84,7 @@ function buildShell() {
     }
   });
   shell.today = h('button', { type: 'button', class: 'btn ghost small hide-sm', onclick: () => { state.month = localToday().slice(0, 7); render(); } }, 'Hoje');
-  shell.house = h('select', { id: 'house-select', 'aria-label': 'Casa/empresa' });
+  shell.house = h('select', { id: 'house-select', 'aria-label': 'Espaço' });
   shell.house.addEventListener('change', () => {
     state.houseId = shell.house.value;
     state.d = null;
@@ -129,11 +129,11 @@ function renderTabbar(route) {
   const fourthDef = fourth ? ROUTES.find((x) => x[0] === fourth) : null;
   const inTabs = ['painel', 'lancamentos', fourth];
   const items = [
-    can('painel') ? tab('painel', 'Painel', 'dashboard') : null,
+    can('painel') ? tab('painel', 'Início', 'home') : null,
     can('lancamentos') ? tab('lancamentos', 'Lançamentos', 'receipt') : null,
     state.houseId && canEdit('lancamentos')
       ? h('button', { type: 'button', class: 'tab-add', 'aria-label': 'Novo lançamento', onclick: () => openTxDialog() }, icon('plus', 26)) : null,
-    fourthDef ? tab(fourth, fourthDef[1] === 'Fixos e recorrentes' ? 'Fixos' : fourthDef[1], fourthDef[2]) : null,
+    fourthDef ? tab(fourth, ({ contas: 'Contas', orcamento: 'Limites' })[fourth] ?? fourthDef[1], fourthDef[2]) : null,
     h('button', {
       type: 'button', class: 'tab', 'aria-current': !inTabs.includes(route) ? 'page' : null, onclick: () => openMoreSheet(route),
     }, icon('menu', 22), h('span', {}, 'Mais')),
@@ -184,7 +184,7 @@ function openMoreSheet(route) {
           d.close();
         },
       }, h('span', { class: 'avatar' }, initials(name)), h('span', { class: 'mu-text' }, h('strong', {}, name), h('small', {}, state.user.email)), icon('right', 18)),
-      houseSel ? h('div', {}, h('span', { class: 'nav-title' }, 'Casa/empresa'), houseSel) : null,
+      houseSel ? h('div', {}, h('span', { class: 'nav-title' }, 'Espaço'), houseSel) : null,
       ...groups.map((g) => h('div', {}, h('span', { class: 'nav-title' }, g.name), h('div', { class: 'more-grid' }, ...g.items))),
       h('div', { class: 'more-foot' },
         h('button', {
@@ -278,7 +278,7 @@ function authFrame(...content) {
       h('div', { class: 'hero-copy' },
         h('h2', {}, 'Suas finanças organizadas, num só lugar.'),
         h('ul', { class: 'hero-list' },
-          ...[['bank', 'Contas e saldos sempre atualizados'], ['pie', 'Orçamento por categoria, planejado x realizado'], ['target', 'Metas de economia com prazo'], ['report', 'Relatórios em PDF e CSV'], ['shield', 'Verificação em duas etapas']]
+          ...[['bank', 'Contas e saldos sempre atualizados'], ['pie', 'Limites de gastos e plano do ano'], ['target', 'Metas de economia com prazo'], ['report', 'Relatórios em PDF e CSV'], ['shield', 'Verificação em duas etapas']]
             .map(([ic, t]) => h('li', {}, icon(ic, 18), t)))),
       h('div', { class: 'hero-card' },
         h('div', { class: 'hc-row' }, h('span', {}, 'Saldo consolidado'), h('strong', {}, 'R$ 12.480,90')),
@@ -369,7 +369,7 @@ function renderNotConfigured() {
 function renderNoHouse() {
   renderShell('conta');
   const myName = state.user.user_metadata?.name || state.user.email.split('@')[0];
-  const nameIn = input('name', { required: true, maxlength: 80, placeholder: 'Ex.: Casa da Família Silva, Minha Empresa' });
+  const nameIn = input('name', { required: true, maxlength: 80, placeholder: 'Ex.: Minha família, Minha empresa' });
   const createBtn = h('button', { class: 'btn', type: 'submit' }, 'Criar');
   const create = h('form', { class: 'stack' }, field('Nome', nameIn), createBtn);
   create.addEventListener('submit', async (ev) => {
@@ -387,9 +387,9 @@ function renderNoHouse() {
   });
   const app = $('#app');
   clear(app);
-  app.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, `Olá, ${myName}!`), h('p', { class: 'page-sub' }, 'Para começar, crie uma casa/empresa ou entre com um convite.'))),
+  app.append(h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, `Olá, ${myName}!`), h('p', { class: 'page-sub' }, 'Para começar, crie um espaço ou entre com um convite.'))),
     h('div', { class: 'grid cols-2 onboarding' },
-      h('section', { class: 'card' }, h('div', { class: 'empty-ico' }, icon('home', 26)), h('h2', {}, 'Criar casa ou empresa'), h('p', { class: 'muted' }, 'Você será o administrador e poderá convidar outras pessoas.'), create),
+      h('section', { class: 'card' }, h('div', { class: 'empty-ico' }, icon('home', 26)), h('h2', {}, 'Criar um espaço'), h('p', { class: 'muted' }, 'Serve para a casa, a família ou a empresa. Você será o administrador e poderá convidar outras pessoas.'), create),
       h('section', { class: 'card' }, h('div', { class: 'empty-ico' }, icon('key', 26)), h('h2', {}, 'Fui convidado'), h('p', { class: 'muted' }, 'Use o código que o administrador gerou para você.'), join)));
 }
 

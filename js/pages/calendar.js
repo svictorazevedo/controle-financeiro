@@ -1,4 +1,4 @@
-// Calendário: visão mensal com total de entradas e saídas por dia + resumo do mês.
+// Calendário: visão mensal com total de entradas e despesas por dia + resumo do mês.
 import { state, page, card, canEdit, categoryChip, accountName, routeParams, emptyState } from '../ctx.js';
 import { calendarMonth, localToday, sumBy, movements, dateFor } from '../finance.js';
 import { h, brl, brlCompact, monthLabel, dateLong, $, isMobile } from '../ui.js';
@@ -32,8 +32,8 @@ export async function renderCalendar() {
       actions: canEdit('lancamentos') ? h('button', { type: 'button', class: 'btn small', onclick: () => openTxDialog(null, { date: selected }) }, icon('plus', 16), h('span', {}, 'Lançar')) : null,
     }, info ? h('div', { class: 'stack' },
       h('div', { class: 'summary-strip compact' },
-        h('div', {}, h('span', {}, 'Entradas'), h('strong', { class: 'num pos' }, brl(info.income))),
-        h('div', {}, h('span', {}, 'Saídas'), h('strong', { class: 'num neg' }, brl(info.expense)))),
+        h('div', {}, h('span', {}, 'Receitas'), h('strong', { class: 'num pos' }, brl(info.income))),
+        h('div', {}, h('span', {}, 'Despesas'), h('strong', { class: 'num neg' }, brl(info.expense)))),
       h('ul', { class: 'mv-list' }, ...info.items.map((mv) => h('li', { class: 'mv' },
         h('span', { class: `mv-ico ${mv.type === 'income' ? 'in' : 'out'}` }, icon(mv.type === 'income' ? 'arrow_in' : 'arrow_out', 16)),
         h('div', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, mv.description, mv.source === 'auto' ? h('span', { class: 'tag' }, mv.detail) : null),
@@ -50,7 +50,7 @@ export async function renderCalendar() {
     const info = days.get(date);
     const cell = h('button', {
       type: 'button', class: `cal-cell${date === today ? ' today' : ''}${date === selected ? ' sel' : ''}${date > today ? ' future' : ''}`,
-      'aria-label': `${dd} de ${monthLabel(month)}${info ? `: entradas ${brl(info.income)}, saídas ${brl(info.expense)}` : ''}`,
+      'aria-label': `${dd} de ${monthLabel(month)}${info ? `: receitas ${brl(info.income)}, despesas ${brl(info.expense)}` : ''}`,
       'aria-pressed': String(date === selected),
       onclick: () => {
         selected = date;
@@ -76,9 +76,9 @@ export async function renderCalendar() {
 
   page('Calendário', { subtitle: monthLabel(month) },
     h('div', { class: 'summary-strip' },
-      h('div', {}, h('span', {}, 'Entradas do mês'), h('strong', { class: 'num pos' }, brl(tot.income))),
-      h('div', {}, h('span', {}, 'Saídas do mês'), h('strong', { class: 'num neg' }, brl(tot.expense))),
+      h('div', {}, h('span', {}, 'Receitas do mês'), h('strong', { class: 'num pos' }, brl(tot.income))),
+      h('div', {}, h('span', {}, 'Despesas do mês'), h('strong', { class: 'num neg' }, brl(tot.expense))),
       h('div', {}, h('span', {}, 'Resultado'), h('strong', { class: `num ${tot.balance < 0 ? 'neg' : ''}` }, brl(tot.balance))),
-      h('div', {}, h('span', {}, 'Dia com mais saídas'), h('strong', { class: 'num' }, busiest?.expense ? `${busiest.date.slice(8)} · ${brl(busiest.expense)}` : '—'))),
+      h('div', {}, h('span', {}, 'Dia com mais despesas'), h('strong', { class: 'num' }, busiest?.expense ? `${busiest.date.slice(8)} · ${brl(busiest.expense)}` : '—'))),
     h('div', { class: 'cal-layout' }, card(null, { cls: 'cal-card' }, grid), side));
 }

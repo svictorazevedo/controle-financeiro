@@ -1,4 +1,4 @@
-// Diálogo de lançamento (entrada/saída) + comprovante. Usado no botão "Novo lançamento", na lista,
+// Diálogo de lançamento (entrada/despesa) + comprovante. Usado no botão "Novo lançamento", na lista,
 // no calendário e no painel.
 import { sb, q } from '../api.js';
 import { state, field, input, select, moneyInput, categorySelect, accountOptions, residentsOptions, myResidentId, houseRow, run, reload, isAdmin, canEdit } from '../ctx.js';
@@ -39,7 +39,7 @@ export function openTxDialog(src = null, defaults = {}) {
   };
   paintCat(base?.category_id ?? '');
 
-  // Saída: "Como pagou?" (Pix, débito, dinheiro, boleto ou cartão). Entrada: só a conta.
+  // Despesa: "Como pagou?" (Pix, débito, dinheiro, boleto ou cartão). Receita: só a conta.
   const pay = paymentPicker(base ?? (defaults.accountId ? { account_id: defaults.accountId } : null), {
     getAmount: () => parseMoney(f.amount.querySelector('input').value),
     getDate: () => f.date.value,
@@ -53,8 +53,8 @@ export function openTxDialog(src = null, defaults = {}) {
   f.date.addEventListener('change', pay.refresh);
 
   const kind = segmented('kind', [
-    { value: 'expense', label: 'Saída', icon: 'arrow_out', cls: 'seg-expense' },
-    { value: 'income', label: 'Entrada', icon: 'arrow_in', cls: 'seg-income' },
+    { value: 'expense', label: 'Despesa', icon: 'arrow_out', cls: 'seg-expense' },
+    { value: 'income', label: 'Receita', icon: 'arrow_in', cls: 'seg-income' },
   ], type, (v) => {
     type = v;
     syncType();
@@ -138,7 +138,7 @@ export function openTxDialog(src = null, defaults = {}) {
     field('Valor', f.amount, { cls: 'big-money' }), dateField,
     field('Descrição', f.description, { cls: 'span-2' }), datalist,
     catWrap, accountField, pay.el,
-    field('De quem', f.resident, { cls: 'span-2' }),
+    field('Pessoa', f.resident, { cls: 'span-2' }),
     h('div', { class: 'span-2 attach' }, attachInfo, fileLabel, f.file),
     extraActions ? h('div', { class: 'span-2' }, extraActions) : null,
     h('div', { class: 'dialog-actions span-2' }, again, save));
@@ -162,7 +162,7 @@ export function openTxDialog(src = null, defaults = {}) {
       payment_method: type === 'income' && base?.type === 'income' && isTransfer(base) ? 'transfer' : null, installments: null,
     };
     if (type === 'expense') {
-      // Saída nova sem forma de pagamento: pergunta antes de salvar.
+      // Despesa nova sem forma de pagamento: pergunta antes de salvar.
       if (!pay.key() && !tx) {
         const k = await askPayment(amount, row.description);
         if (!k) return;
@@ -187,7 +187,7 @@ export function openTxDialog(src = null, defaults = {}) {
         throw e;
       }
       if (tx?.attachment_path && (uploaded || removeAttachment)) await sb.storage.from('receipts').remove([tx.attachment_path]);
-    }, tx ? 'Lançamento atualizado.' : `${type === 'income' ? 'Entrada' : 'Saída'} de ${brl(amount)} lançada.`);
+    }, tx ? 'Lançamento atualizado.' : `${type === 'income' ? 'Receita' : 'Despesa'} de ${brl(amount)} lançada.`);
     if (!ok) return;
     defaults.onSaved?.();
     if (keepOpen) {
@@ -207,7 +207,7 @@ export function openTxDialog(src = null, defaults = {}) {
   });
 }
 
-/** Transferência entre contas próprias: grava a saída de uma e a entrada na outra (fora dos totais). */
+/** Transferência entre contas próprias: grava a despesa de uma e a entrada na outra (fora dos totais). */
 export function openTransferDialog() {
   const live = state.d.accounts.filter((a) => !a.archived);
   const opts = live.map((a) => ({ value: a.id, label: a.name }));
@@ -221,7 +221,7 @@ export function openTransferDialog() {
   const form = h('form', { class: 'form-grid' },
     field('Valor', f.amount, { cls: 'big-money' }), field('Data', f.date),
     field('De', f.from), field('Para', f.to),
-    h('p', { class: 'hint span-2' }, 'Muda o saldo das duas contas, mas não conta como gasto nem como entrada. Para um cartão, abate a fatura.'),
+    h('p', { class: 'hint span-2' }, 'Muda o saldo das duas contas, mas não conta como gasto nem como receita. Para um cartão, abate a fatura.'),
     h('div', { class: 'dialog-actions span-2' }, save));
   const d = openDialog({ title: 'Transferir entre contas', body: form });
   form.addEventListener('submit', async (ev) => {

@@ -1,5 +1,5 @@
 // Leitura simples de uma frase de lançamento, SEM IA (plano B quando a IA não está configurada ou falha).
-// Tira o valor, o tipo (entrada/saída) e a data; o resto vira a descrição para o usuário revisar.
+// Tira o valor, o tipo (entrada/despesa) e a data; o resto vira a descrição para o usuário revisar.
 import { addDays } from './finance.js';
 
 const INCOME = /\b(recebi|ganhei|entrou|entrada|caiu|depositaram|me pagaram|salário|salario|reembolso)\b/i;
@@ -52,6 +52,6 @@ export function quickParse(text, today) {
   desc = desc
     .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrou|caiu|saiu|foi|de|do|da|no|na|com|em|um|uma|reais|real)\b/gi, ' ')
     .replace(/[.,;]+/g, ' ').replace(/\s+/g, ' ').trim();
-  desc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) : (type === 'income' ? 'Entrada' : 'Saída');
+  desc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) : (type === 'income' ? 'Receita' : 'Despesa');
   return { type, amount_cents: amount?.cents ?? null, description: desc.slice(0, 120), date: when.date };
 }

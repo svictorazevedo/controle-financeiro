@@ -88,7 +88,7 @@ export async function renderShopping() {
   try {
     shop = await getShop();
   } catch (e) {
-    page('Compras', {}, h('div', { class: 'error' }, /relation|does not exist|schema cache/i.test(String(e.message))
+    page('Cupons e preços', {}, h('div', { class: 'error' }, /relation|does not exist|schema cache/i.test(String(e.message))
       ? 'O banco ainda não tem as tabelas de Compras. Rode supabase/migrations/003_compras.sql no Supabase (veja o README).'
       : e.message));
     return;
@@ -120,7 +120,7 @@ export async function renderShopping() {
   else if (tab === 'lista') body = listTab(shop);
   else body = researchTab(shop, edit);
 
-  page('Compras', { subtitle: 'Cupons fiscais, preço de cada produto e onde comprar mais barato', actions: [addMenu] }, tabs, body);
+  page('Cupons e preços', { subtitle: 'Cupons fiscais, preço de cada produto e onde comprar mais barato', actions: [addMenu] }, tabs, body);
 }
 
 function onboarding(edit) {
@@ -130,7 +130,7 @@ function onboarding(edit) {
         h('button', { type: 'button', class: 'btn', onclick: () => captureReceipt('photo') }, icon('camera', 18), h('span', {}, 'Fotografar cupom')),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => captureReceipt('xml') }, icon('upload', 18), h('span', {}, 'Importar XML')),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => captureReceipt('manual') }, icon('pencil', 18), h('span', {}, 'Digitar'))) : null),
-    h('p', { class: 'hint center' }, icon('lock', 14), ' A foto vai para o seu armazenamento privado no Supabase; a leitura é feita pela IA configurada em Assistente IA. O XML é lido no próprio navegador, sem IA.'));
+    h('p', { class: 'hint center' }, icon('lock', 14), ' A foto vai para o seu armazenamento privado no Supabase; a leitura é feita pela IA configurada em Assistente. O XML é lido no próprio navegador, sem IA.'));
 }
 
 // ---------------------------------------------------------------- resumo
@@ -203,7 +203,7 @@ function receiptsTab(shop, edit) {
     h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Mercado'), h('th', {}, 'Itens'), h('th', {}, 'Origem'), h('th', { class: 'num' }, 'Total'), h('th', {}, ''))),
     h('tbody', {}, ...shop.receipts.map((r) => h('tr', { class: 'clickable', onclick: (e) => { if (!e.target.closest('.menu')) receiptDialog(r); } },
       h('td', {}, dateBr(r.purchased_at)),
-      h('td', {}, h('strong', {}, storeName(r.store_id)), r.transaction_id ? h('small', { class: 'muted block' }, icon('check', 12), ' lançado como saída') : null),
+      h('td', {}, h('strong', {}, storeName(r.store_id)), r.transaction_id ? h('small', { class: 'muted block' }, icon('check', 12), ' lançado como despesa') : null),
       h('td', {}, String(counts.get(r.id) ?? 0)),
       h('td', {}, h('span', { class: 'tag' }, icon(SRC[r.source]?.[0] ?? 'receipt', 12), ' ', SRC[r.source]?.[1] ?? r.source)),
       h('td', { class: 'num' }, h('strong', {}, brl(Number(r.total_cents)))),
@@ -274,7 +274,7 @@ function reassignItem(item, r) {
 async function deleteReceipt(r) {
   const ok = await confirmDialog(`Excluir o cupom de ${storeName(r.store_id)} (${dateBr(r.purchased_at)}, ${brl(Number(r.total_cents))})?`, {
     title: 'Excluir cupom', confirmText: 'Excluir', danger: true,
-    detail: r.transaction_id ? 'Os itens e preços somem do histórico. O lançamento de saída em Lançamentos continua (exclua lá se quiser).' : 'Os itens e preços somem do histórico.',
+    detail: r.transaction_id ? 'Os itens e preços somem do histórico. O lançamento de despesa em Lançamentos continua (exclua lá se quiser).' : 'Os itens e preços somem do histórico.',
   });
   if (!ok) return;
   const done = await run(null, async () => {
@@ -526,7 +526,7 @@ function listTab(shop) {
 // ---------------------------------------------------------------- pesquisa de preços (IA + web)
 function researchTab(shop, edit) {
   const ai = state.d.ai;
-  const region = input('region', { maxlength: 120, value: state.shop.region, placeholder: 'Ex.: Cuiabá - MT, bairro Boa Esperança' });
+  const region = input('region', { maxlength: 120, value: state.shop.region, placeholder: 'Ex.: sua cidade - UF, bairro' });
   const saveRegion = isAdmin() ? h('button', {
     type: 'button', class: 'btn ghost small',
     onclick: async (ev) => {
@@ -570,7 +570,7 @@ function researchTab(shop, edit) {
   return h('div', { class: 'stack' },
     card('Pesquisar preços na região', { sub: 'A IA procura na web (encartes, sites e apps de mercados) o preço de hoje dos produtos escolhidos' },
       h('div', { class: 'stack' },
-        !ai ? h('div', { class: 'alert' }, icon('alert', 16), ' Configure a IA em Assistente IA (Claude ou Gemini) para pesquisar.')
+        !ai ? h('div', { class: 'alert' }, icon('alert', 16), ' Configure a IA em Assistente (Claude ou Gemini) para pesquisar.')
           : ai.provider === 'openai' ? h('div', { class: 'alert' }, icon('alert', 16), ' O provedor atual (compatível com OpenAI) não pesquisa na web. Use Claude ou Gemini.') : null,
         h('div', { class: 'toolbar' }, field('Cidade / bairro', region, { cls: 'grow' }), saveRegion),
         h('div', { class: 'row-between' }, h('strong', {}, 'Produtos'), h('div', { class: 'chips' }, counter,
@@ -728,7 +728,7 @@ function captureReceipt(mode) {
         } catch (e) {
           toast(`${e.message} Preencha os itens à mão.`, true);
         }
-      } else toast(isAdmin() ? 'A IA não está configurada (Assistente IA): preencha os itens à mão.' : 'A IA não está configurada nesta casa: preencha os itens à mão.', true);
+      } else toast(isAdmin() ? 'A IA não está configurada (Assistente): preencha os itens à mão.' : 'A IA não está configurada neste espaço: preencha os itens à mão.', true);
       d.close();
       reviewReceipt({ ...data, access_key: data.access_key ?? accessKey, image_paths: uploaded, source: 'photo' });
     } catch (e) {
@@ -826,14 +826,14 @@ function reviewReceipt(data) {
   total.querySelector('input').addEventListener('input', recalc);
   recalc();
 
-  // lançamento de saída junto
+  // lançamento de despesa junto
   const canTx = canEdit('lancamentos');
   const mercadoCat = state.d.categories.find((c) => c.type === 'expense' && !c.parent_id && S.normName(c.name) === 'mercado');
   const launch = h('input', { type: 'checkbox', checked: canTx });
   const acc = select('account', accountOptions(true), state.d.accounts.find((a) => !a.archived)?.id ?? '');
   const cat = categorySelect('category', 'expense', mercadoCat?.id ?? '');
   const who = select('resident', residentsOptions(true), isAdmin() ? '' : myResidentId());
-  const txBox = h('div', { class: 'form-grid tx-sub' }, field('Conta', acc), field('Categoria', cat), field('De quem', who, { cls: 'span-2' }));
+  const txBox = h('div', { class: 'form-grid tx-sub' }, field('Conta', acc), field('Categoria', cat), field('Pessoa', who, { cls: 'span-2' }));
   const syncTx = () => { txBox.hidden = !launch.checked; };
   launch.addEventListener('change', syncTx);
   syncTx();
@@ -847,7 +847,7 @@ function reviewReceipt(data) {
     h('div', { class: 'row-between' }, h('h3', {}, 'Itens'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { addRow({ unit: 'un', quantity_milli: 1000 }); recalc(); } }, icon('plus', 16), h('span', {}, 'Item'))),
     h('p', { class: 'hint' }, 'Confira o nome de cada produto: use o mesmo nome (marca e tamanho) sempre, para o histórico de preço juntar certo. "novo" = vai criar um produto.'),
     itemsBox, datalist, sumInfo,
-    canTx ? h('label', { class: 'check' }, launch, h('span', {}, 'Lançar também como saída em Lançamentos')) : null,
+    canTx ? h('label', { class: 'check' }, launch, h('span', {}, 'Lançar também como despesa em Lançamentos')) : null,
     canTx ? txBox : null,
     h('div', { class: 'dialog-actions' }, save));
   const dlg = openDialog({

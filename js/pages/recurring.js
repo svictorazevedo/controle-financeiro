@@ -33,13 +33,13 @@ function incomeDialog(i = null) {
   sync();
   const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
   const form = h('form', { class: 'form-grid' },
-    field('Morador', f.resident), field('Descrição', f.description), field('Valor', f.amount), field('Frequência', f.kind),
+    field('Pessoa', f.resident), field('Descrição', f.description), field('Valor', f.amount), field('Frequência', f.kind),
     field('A partir de', f.start), endField,
-    field('Quando cai', f.rule, { hint: 'Último dia útil: pula fim de semana e feriados (nacionais e de Cuiabá). A maior renda fixa abre o "ciclo do salário" no Painel.' }), dayField,
+    field('Quando cai', f.rule, { hint: 'Último dia útil: pula fim de semana e feriados (nacionais e de Cuiabá). A maior receita fixa abre o "ciclo do salário" em Início › Despesas do mês.' }), dayField,
     field('Conta', f.account), field('Categoria', f.category, { cls: 'span-2' }),
-    h('p', { class: 'hint span-2' }, 'Renda fixa entra sozinha na conta todo mês, no dia informado. Não lance de novo em Lançamentos.'),
+    h('p', { class: 'hint span-2' }, 'A receita fixa entra sozinha na conta todo mês, no dia informado. Não lance de novo em Lançamentos.'),
     h('div', { class: 'dialog-actions span-2' }, save));
-  const d = openDialog({ title: i ? 'Editar renda fixa' : 'Nova renda fixa', body: form });
+  const d = openDialog({ title: i ? 'Editar receita fixa' : 'Nova receita fixa', body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const amount = parseMoney(f.amount.querySelector('input').value);
@@ -50,7 +50,7 @@ function incomeDialog(i = null) {
       day: f.day.value && !f.rule.value ? Number(f.day.value) : null, day_rule: f.rule.value || null,
       account_id: f.account.value || null, category_id: f.category.value || null,
     };
-    const ok = await run(save, () => q(i ? sb.from('incomes').update(row).eq('id', i.id).select('id').single() : sb.from('incomes').insert(houseRow(row))), 'Renda salva.');
+    const ok = await run(save, () => q(i ? sb.from('incomes').update(row).eq('id', i.id).select('id').single() : sb.from('incomes').insert(houseRow(row))), 'Receita salva.');
     if (ok) {
       d.close();
       await reload();
@@ -63,9 +63,9 @@ function recurringDialog(r = null, preset = null) {
   const f = {
     description: input('description', { required: true, maxlength: 120, placeholder: 'Ex.: Aluguel', value: src.description ?? '' }),
     resident: select('resident', residentsOptions(isAdmin()), r ? r.resident_id ?? '' : (src.mine || !isAdmin() ? myResidentId() : '')),
-    category: categorySelect('category', 'expense', src.category_id ?? state.d.categories.find((c) => c.type !== 'income' && c.name === src.catName)?.id ?? ''),
+    category: categorySelect('category', 'expense', src.category_id ?? state.d.categories.find((c) => c.type !== 'income' && (c.name === src.catName || (src.catPrefix && c.name.startsWith(src.catPrefix))))?.id ?? ''),
     account: select('account', accountOptions(true), r ? r.account_id ?? '' : state.d.accounts.find((a) => !a.archived)?.id ?? ''),
-    mode: select('mode', [{ value: 'fixed', label: 'Valor fixo' }, { value: 'percent', label: 'Percentual da renda (%)' }], src.mode ?? 'fixed'),
+    mode: select('mode', [{ value: 'fixed', label: 'Valor fixo' }, { value: 'percent', label: 'Percentual da receita (%)' }], src.mode ?? 'fixed'),
     amount: moneyInput('amount', { value: src.amount_cents ? centsToInput(Number(src.amount_cents)) : '' }),
     percent: input('percent', { inputmode: 'decimal', placeholder: '10', value: src.percent_bp ? String(src.percent_bp / 100).replace('.', ',') : src.percent ?? '' }),
     start: input('start', { type: 'month', required: true, value: src.start_month ?? state.month }),
@@ -84,13 +84,13 @@ function recurringDialog(r = null, preset = null) {
   sync();
   const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
   const form = h('form', { class: 'form-grid' },
-    field('Descrição', f.description, { cls: 'span-2' }), field('De quem', f.resident), field('Categoria', f.category),
+    field('Descrição', f.description, { cls: 'span-2' }), field('Pessoa', f.resident), field('Categoria', f.category),
     field('Tipo', f.mode), amountField, percentField, field('Conta de débito', f.account),
     field('Início', f.start), field('Dia do vencimento', f.day, { hint: 'Padrão: dia 1.' }),
     field('Nº de parcelas', f.installments, { hint: 'Deixe vazio se não tem fim.' }), field('Fim (opcional)', f.end),
     h('label', { class: 'check span-2' }, f.active, ' Ativo (desmarque para pausar)'),
     h('div', { class: 'dialog-actions span-2' }, save));
-  const d = openDialog({ title: r ? 'Editar desconto automático' : 'Novo desconto automático', body: form });
+  const d = openDialog({ title: r ? 'Editar despesa fixa' : 'Nova despesa fixa', body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const row = {
@@ -106,7 +106,7 @@ function recurringDialog(r = null, preset = null) {
       row.percent_bp = parsePercent(f.percent.value);
       if (!row.percent_bp) return toast('Informe o percentual.', true);
     }
-    const ok = await run(save, () => q(r ? sb.from('recurring').update(row).eq('id', r.id).select('id').single() : sb.from('recurring').insert(houseRow(row))), 'Desconto salvo.');
+    const ok = await run(save, () => q(r ? sb.from('recurring').update(row).eq('id', r.id).select('id').single() : sb.from('recurring').insert(houseRow(row))), 'Despesa salva.');
     if (ok) {
       d.close();
       await reload();
@@ -119,9 +119,9 @@ function goalDialog(residentId) {
   const percent = input('percent', { required: true, inputmode: 'decimal', placeholder: '10' });
   const res = select('resident', residentsOptions(false), residentId ?? myResidentId());
   const save = h('button', { type: 'submit', class: 'btn' }, 'Salvar');
-  const form = h('form', { class: 'form-grid' }, field('Morador', res), field('% da renda', percent), field('Nome', name, { cls: 'span-2' }),
+  const form = h('form', { class: 'form-grid' }, field('Pessoa', res), field('% da receita', percent), field('Nome', name, { cls: 'span-2' }),
     h('div', { class: 'dialog-actions span-2' }, save));
-  const d = openDialog({ title: 'Nova distribuição da renda', body: form });
+  const d = openDialog({ title: 'Nova distribuição da receita', body: form });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const bp = parsePercent(percent.value);
@@ -152,7 +152,7 @@ export async function renderRecurring() {
   const sm = monthSummary(d, state.month);
 
   const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...[
-    ['rendas', 'Rendas fixas', 'arrow_in'], ['descontos', 'Descontos e parcelas', 'repeat'], ['distribuicao', 'Distribuição da renda (%)', 'pie'],
+    ['rendas', 'Receitas fixas', 'arrow_in'], ['descontos', 'Despesas fixas e parcelas', 'repeat'], ['distribuicao', 'Distribuição da receita (%)', 'pie'],
   ].map(([k, label, ic]) => h('button', {
     type: 'button', role: 'tab', 'aria-selected': String(tab === k), class: tab === k ? 'active' : '',
     onclick: () => {
@@ -164,9 +164,9 @@ export async function renderRecurring() {
   let body;
   let action = null;
   if (tab === 'rendas') {
-    action = edit ? h('button', { type: 'button', class: 'btn', onclick: () => incomeDialog() }, icon('plus', 18), h('span', {}, 'Nova renda fixa')) : null;
+    action = edit ? h('button', { type: 'button', class: 'btn', onclick: () => incomeDialog() }, icon('plus', 18), h('span', {}, 'Nova receita fixa')) : null;
     body = d.incomes.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'data' },
-      h('thead', {}, h('tr', {}, ...['Morador', 'Descrição', 'Categoria', 'Conta', 'Período', 'Dia'].map((x) => h('th', {}, x)), h('th', { class: 'num' }, 'Valor'), h('th', { class: 'act' }))),
+      h('thead', {}, h('tr', {}, ...['Pessoa', 'Descrição', 'Categoria', 'Conta', 'Período', 'Dia'].map((x) => h('th', {}, x)), h('th', { class: 'num' }, 'Valor'), h('th', { class: 'act' }))),
       h('tbody', {}, ...d.incomes.map((i) => h('tr', {},
         h('td', {}, residentName(i.resident_id)), h('td', { class: 'cell-title' }, i.description, ' ', h('span', { class: 'tag' }, i.kind === 'recurring' ? 'mensal' : 'uma vez')),
         h('td', {}, categoryChip(i.category_id)), h('td', {}, accountName(i.account_id)),
@@ -174,9 +174,9 @@ export async function renderRecurring() {
         h('td', { class: 'num' }, i.day_rule === 'last_business_day' ? 'último útil' : i.day ?? 1),
         h('td', { class: 'num pos' }, brl(Number(i.amount_cents))),
         h('td', { class: 'act' }, edit && mine(i.resident_id) ? menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => incomeDialog(i) }, delAction(i.description, 'incomes', i.id)]) : null))))))
-      : emptyState('arrow_in', 'Nenhuma renda fixa', 'Cadastre salários e outras entradas que se repetem.', action);
+      : emptyState('arrow_in', 'Nenhuma receita fixa', 'Cadastre salários e outras receitas que se repetem.', action);
   } else if (tab === 'descontos') {
-    action = edit ? h('button', { type: 'button', class: 'btn', onclick: () => recurringDialog() }, icon('plus', 18), h('span', {}, 'Novo desconto')) : null;
+    action = edit ? h('button', { type: 'button', class: 'btn', onclick: () => recurringDialog() }, icon('plus', 18), h('span', {}, 'Nova despesa fixa')) : null;
     const status = (r) => {
       if (!r.active) return ['Pausado', 'muted'];
       const idx = monthIndex(state.month) - monthIndex(r.start_month);
@@ -186,7 +186,7 @@ export async function renderRecurring() {
       return ['Ativo', 'good'];
     };
     const presets = edit ? h('div', { class: 'presets' }, h('span', { class: 'hint' }, 'Atalhos:'),
-      ...[['Dízimo 10%', { description: 'Dízimo', mode: 'percent', catName: 'Dízimo e ofertas', percent: '10', mine: true }],
+      ...[['Dízimo/Doações 10%', { description: 'Dízimo/Doações', mode: 'percent', catName: 'Dízimo/Doações', catPrefix: 'Dízimo', percent: '10', mine: true }],
         ['Aluguel', { description: 'Aluguel', mode: 'fixed', catName: 'Moradia' }],
         ['Parcelamento', { description: 'Compra parcelada', mode: 'fixed', catName: 'Outros', installments: 10 }],
         ['Conta fixa', { description: 'Internet', mode: 'fixed', catName: 'Contas (água, luz, internet)' }],
@@ -199,7 +199,7 @@ export async function renderRecurring() {
         return h('tr', {},
           h('td', {}, r.description), h('td', {}, residentName(r.resident_id)), h('td', {}, categoryChip(r.category_id)), h('td', {}, accountName(r.account_id)),
           h('td', { class: 'num' }, r.day ?? 1),
-          h('td', { class: 'num neg' }, r.mode === 'fixed' ? brl(Number(r.amount_cents)) : `${bpToText(r.percent_bp)} da renda`),
+          h('td', { class: 'num neg' }, r.mode === 'fixed' ? brl(Number(r.amount_cents)) : `${bpToText(r.percent_bp)} da receita`),
           h('td', {}, h('span', { class: `status ${tone}` }, st)),
           h('td', { class: 'act' }, edit && (isAdmin() || (r.resident_id && r.resident_id === myResidentId())) ? menuButton([
             { label: 'Editar', icon: 'pencil', onclick: () => recurringDialog(r) },
@@ -211,10 +211,10 @@ export async function renderRecurring() {
             },
             delAction(r.description, 'recurring', r.id)]) : null));
       }))))
-      : emptyState('repeat', 'Nenhum desconto automático', 'Dízimo, aluguel, assinaturas e parcelas entram sozinhos todo mês.', action));
+      : emptyState('repeat', 'Nenhuma despesa fixa', 'Aluguel, internet, assinaturas e parcelas entram sozinhos todo mês.', action));
   } else {
     action = edit ? h('button', { type: 'button', class: 'btn', onclick: () => goalDialog() }, icon('plus', 18), h('span', {}, 'Nova distribuição')) : null;
-    body = h('div', { class: 'grid cols-3' }, ...sm.residents.map((r) => card(r.name, { sub: `Renda em ${monthLabel(state.month)}: ${brl(r.income)}` },
+    body = h('div', { class: 'grid cols-3' }, ...sm.residents.map((r) => card(r.name, { sub: `Receita em ${monthLabel(state.month)}: ${brl(r.income)}` },
       progress(r.goalsPercentBp / 10000, r.goalsPercentBp > 10000 ? 'over' : 'ok'),
       h('p', { class: 'hint' }, `Distribuído: ${bpToText(r.goalsPercentBp)} = ${brl(r.goalsTotal)}`),
       r.goals.length ? h('ul', { class: 'plain-list' }, ...r.goals.map((g) => h('li', {},
@@ -240,13 +240,13 @@ export async function renderRecurring() {
   }
 
   const totals = h('div', { class: 'summary-strip' },
-    h('div', {}, h('span', {}, `Rendas fixas em ${monthLabel(state.month, true)}`), h('strong', { class: 'num pos' }, brl(sm.incomes.reduce((s, i) => s + i.amount, 0)))),
-    h('div', {}, h('span', {}, `Descontos automáticos em ${monthLabel(state.month, true)}`), h('strong', { class: 'num neg' }, brl(sm.totals.automatic))),
-    h('div', {}, h('span', {}, 'Comprometido da renda'), h('strong', { class: 'num' }, sm.totals.income ? `${Math.round((sm.totals.automatic / sm.totals.income) * 100)}%` : '—')));
+    h('div', {}, h('span', {}, `Receitas fixas em ${monthLabel(state.month, true)}`), h('strong', { class: 'num pos' }, brl(sm.incomes.reduce((s, i) => s + i.amount, 0)))),
+    h('div', {}, h('span', {}, `Despesas automáticas em ${monthLabel(state.month, true)}`), h('strong', { class: 'num neg' }, brl(sm.totals.automatic))),
+    h('div', {}, h('span', {}, 'Comprometido da receita'), h('strong', { class: 'num' }, sm.totals.income ? `${Math.round((sm.totals.automatic / sm.totals.income) * 100)}%` : '—')));
 
-  page('Fixos e recorrentes', {
+  page('Contas fixas', {
     subtitle: 'O que entra e sai sozinho todo mês',
     actions: [action],
   }, totals, tabs, card(null, { cls: tab === 'distribuicao' ? 'transparent' : 'flush' }, body),
-  tab === 'distribuicao' ? h('p', { class: 'hint' }, 'Ex.: Reserva 10%, Investimentos 15%. O valor em reais é calculado sobre a renda do mês. Para juntar dinheiro com valor e prazo, use Metas.') : null);
+  tab === 'distribuicao' ? h('p', { class: 'hint' }, 'Ex.: Reserva 10%, Investimentos 15%. O valor em reais é calculado sobre a receita do mês. Para juntar dinheiro com valor e prazo, use Metas.') : null);
 }

@@ -1,4 +1,4 @@
-// Forma de pagamento no lançamento de saída: Pix, débito, dinheiro, boleto ou um cartão (com parcelas).
+// Forma de pagamento no lançamento de despesa: Pix, débito, dinheiro, boleto ou um cartão (com parcelas).
 // Se a pessoa salvar sem escolher, o formulário pergunta (askPayment).
 import { state, field } from './ctx.js';
 import { h, openDialog, brl, dateBr } from './ui.js';
@@ -124,7 +124,7 @@ export function askPayment(amount, description) {
     const d = openDialog({
       title: 'Como você pagou?', cls: 'ask-pay',
       body: h('div', { class: 'stack' },
-        h('p', { class: 'muted' }, `${description || 'Saída'} · ${brl(amount)}`),
+        h('p', { class: 'muted' }, `${description || 'Despesa'} · ${brl(amount)}`),
         row,
         h('p', { class: 'hint' }, 'No cartão, o valor só sai da conta no vencimento da fatura.')),
       onClose: () => resolve(chosen),

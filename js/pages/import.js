@@ -55,7 +55,7 @@ export function openImportDialog({ accountId = null } = {}) {
       return;
     }
     body.replaceChildren(
-      h('div', { class: 'form-grid' }, field('Conta ou cartão do extrato', acc), field('De quem são os lançamentos', who)),
+      h('div', { class: 'form-grid' }, field('Conta ou cartão do extrato', acc), field('Pessoa', who)),
       file, drop,
       h('div', { class: 'import-help' },
         h('p', {}, h('strong', {}, 'Como baixar: '), 'no app ou site do banco, procure “Extrato” → “Exportar” / “Salvar como” e escolha ',
@@ -125,8 +125,8 @@ export function openImportDialog({ accountId = null } = {}) {
       h('div', {},
         h('strong', {}, diff === 0 ? 'Saldo conferido: bate com o banco.' : `Diferença de ${brl(Math.abs(diff))} com o banco`),
         h('small', {}, `Em ${dateBr(parsed.balanceDate)}: banco ${brl(parsed.balance)} · sistema depois de importar ${brl(bal)}.`,
-          diff === 0 ? '' : diff > 0 ? ' Falta lançar entrada (ou sobra saída) — confira o saldo inicial da conta e os itens desmarcados.'
-            : ' Há saída a menos (ou entrada a mais) no sistema — confira itens desmarcados, lançamentos fora da conta ou o saldo inicial.')));
+          diff === 0 ? '' : diff > 0 ? ' Falta lançar receita (ou sobra despesa) — confira o saldo inicial da conta e os itens desmarcados.'
+            : ' Há despesa a menos (ou receita a mais) no sistema — confira itens desmarcados, lançamentos fora da conta ou o saldo inicial.')));
   }
 
   function paintReview() {
@@ -163,7 +163,7 @@ export function openImportDialog({ accountId = null } = {}) {
             h('strong', { class: `num ${isIn ? 'pos' : 'neg'}` }, `${isIn ? '+' : '−'} ${brl(r.amount)}`)),
           h('div', { class: 'ii-meta' }, cat,
             r.match ? h('span', { class: 'tag ok' }, icon('check', 12), ` Já lançado: ${r.match.description} (${dateShort(r.match.date)}${r.match.source === 'auto' ? ', automático' : ''})`) : null,
-            !r.match && r.transfer ? h('span', { class: 'tag warn', title: 'Pagamento de fatura ou transferência entre suas contas aparece nos dois extratos. Importe só se quiser contar como gasto/entrada.' }, icon('alert', 12), ' Parece transferência / pagamento de fatura') : null,
+            !r.match && r.transfer ? h('span', { class: 'tag warn', title: 'Pagamento de fatura ou transferência entre suas contas aparece nos dois extratos. Importe só se quiser contar como despesa/receita.' }, icon('alert', 12), ' Parece transferência / pagamento de fatura') : null,
             !r.match && !r.transfer && r.how === 'history' ? h('span', { class: 'tag' }, icon('sparkles', 12), ' categoria pelo seu histórico') : null,
             r.description !== r.raw ? h('small', { class: 'ii-raw', title: 'Texto original do banco' }, r.raw) : null)));
       chk.addEventListener('change', () => {
@@ -201,7 +201,7 @@ export function openImportDialog({ accountId = null } = {}) {
         invert = e.target.checked;
         analyze();
       },
-    }), ' Inverter entradas e saídas (fatura em CSV costuma vir com a compra positiva)') : null;
+    }), ' Inverter receitas e despesas (fatura em CSV costuma vir com a compra positiva)') : null;
     acc.onchange = () => analyze();
 
     const back = h('button', { type: 'button', class: 'btn ghost', onclick: () => { file.value = ''; paintStart(); } }, icon('left', 18), h('span', {}, 'Outro arquivo'));
@@ -224,7 +224,7 @@ export function openImportDialog({ accountId = null } = {}) {
     });
 
     const currencyWarn = parsed.currency && d.house.currency && parsed.currency !== d.house.currency
-      ? h('p', { class: 'hint warn-text' }, icon('alert', 14), ` O extrato está em ${parsed.currency} e a casa usa ${d.house.currency}. Os valores serão importados como estão.`) : null;
+      ? h('p', { class: 'hint warn-text' }, icon('alert', 14), ` O extrato está em ${parsed.currency} e o espaço usa ${d.house.currency}. Os valores serão importados como estão.`) : null;
 
     body.replaceChildren(...[
       h('div', { class: 'import-head' },

@@ -139,8 +139,8 @@ export function openVoiceDialog() {
     const said = text.value.trim();
     if (said.length < 3) return toast('Fale ou digite o lançamento primeiro.', true);
     if (!state.d.ai) return fallback(said, isAdmin()
-      ? 'A IA ainda não está configurada (Assistente IA). Preenchi o que deu para entender; confira e salve.'
-      : 'A IA não está configurada nesta casa. Preenchi o que deu para entender; confira e salve.');
+      ? 'A IA ainda não está configurada (Assistente). Preenchi o que deu para entender; confira e salve.'
+      : 'A IA não está configurada neste espaço. Preenchi o que deu para entender; confira e salve.');
     body.replaceChildren(h('div', { class: 'voice-stage' }, h('span', { class: 'spinner lg' }), h('p', { class: 'voice-status' }, 'Entendendo o lançamento…'),
       h('blockquote', { class: 'voice-quote' }, said)));
     try {

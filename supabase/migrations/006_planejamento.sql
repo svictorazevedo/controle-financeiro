@@ -1,12 +1,12 @@
 -- ============================================================================
--- Controle Financeiro v3.9 — PLANEJAMENTO POR TORNEIRAS.
+-- Controle Financeiro v3.9 — PLANEJAMENTO POR PRIORIDADES.
 -- Rode no Supabase (SQL Editor › New query › colar › Run) DEPOIS da 005_keepalive.sql.
 -- Só cria tabelas novas (nada é alterado nem apagado). Roda numa transação. Rode uma vez só.
 -- É só plano: nenhuma destas tabelas entra em saldos, lançamentos, orçamento ou relatórios.
 -- ============================================================================
 begin;
 
--- Torneira = classificação do gasto por prioridade (ex.: A Necessidades Vitais ... D Supérfluo).
+-- Prioridade = classificação do gasto por prioridade (ex.: A Necessidades Vitais ... D Supérfluo).
 create table public.plan_taps (
   id         uuid primary key default gen_random_uuid(),
   house_id   uuid not null references public.houses(id) on delete cascade,
@@ -74,5 +74,27 @@ create policy plan_incomes_write  on public.plan_incomes for all to authenticate
 
 revoke all on public.plan_taps, public.plan_items, public.plan_incomes from public, anon, authenticated;
 grant select, insert, update, delete on public.plan_taps, public.plan_items, public.plan_incomes to authenticated;
+
+-- Categorias padrão de contas NOVAS com nomes neutros (as que já existem não mudam).
+create or replace function public.seed_house(h uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.accounts (house_id, name, kind, color) values
+    (h, 'Conta principal', 'checking', '#2a78d6'), (h, 'Carteira', 'wallet', '#1baf7a')
+  on conflict do nothing;
+  insert into public.categories (house_id, name, type, color, is_default)
+  select h, c.name, 'expense', c.color, true from (values
+    ('Moradia', '#2a78d6'), ('Contas (água, luz, internet)', '#eb6834'), ('Mercado', '#1baf7a'),
+    ('Alimentação fora', '#eda100'), ('Transporte', '#e87ba4'), ('Saúde', '#008300'), ('Educação', '#6250d6'),
+    ('Lazer', '#e34948'), ('Vestuário', '#2a78d6'), ('Dízimo/Doações', '#eb6834'), ('Assinaturas', '#1baf7a'),
+    ('Pets', '#eda100'), ('Cuidados pessoais', '#e87ba4'), ('Presentes', '#008300'), ('Outros', '#73726c')) as c(name, color)
+  on conflict do nothing;
+  insert into public.categories (house_id, name, type, color, is_default)
+  select h, c.name, 'income', c.color, true from (values
+    ('Salário', '#2a78d6'), ('Freelance e extras', '#1baf7a'), ('Rendimentos', '#6250d6'),
+    ('Reembolsos', '#eda100'), ('Outras receitas', '#73726c')) as c(name, color)
+  on conflict do nothing;
+end $$;
+revoke execute on function public.seed_house(uuid) from public, anon, authenticated;
 
 commit;

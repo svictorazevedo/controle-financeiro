@@ -38,7 +38,7 @@ function depositDialog(g, kind = 'in') {
   const amount = moneyInput('amount', { required: true });
   const date = input('date', { type: 'date', required: true, value: localToday() });
   const note = input('note', { maxlength: 120, placeholder: 'Opcional' });
-  const seg = segmented('dk', [{ value: 'in', label: 'Aporte', icon: 'plus', cls: 'seg-income' }, { value: 'out', label: 'Retirada', icon: 'minus', cls: 'seg-expense' }], k, (v) => { k = v; });
+  const seg = segmented('dk', [{ value: 'in', label: 'Guardar', icon: 'plus', cls: 'seg-income' }, { value: 'out', label: 'Retirada', icon: 'minus', cls: 'seg-expense' }], k, (v) => { k = v; });
   const save = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Registrar'));
   const form = h('form', { class: 'form-grid' }, h('div', { class: 'span-2' }, seg), field('Valor', amount, { cls: 'big-money' }), field('Data', date),
     field('Observação', note, { cls: 'span-2' }), h('div', { class: 'dialog-actions span-2' }, save));
@@ -48,7 +48,7 @@ function depositDialog(g, kind = 'in') {
     const cents = parseMoney(amount.querySelector('input').value);
     if (!cents) return toast('Informe um valor.', true);
     const row = { goal_id: g.id, amount_cents: k === 'in' ? cents : -cents, date: date.value, note: note.value.trim() || null };
-    if (await run(save, () => q(sb.from('goal_deposits').insert(houseRow(row))), k === 'in' ? 'Aporte registrado.' : 'Retirada registrada.')) {
+    if (await run(save, () => q(sb.from('goal_deposits').insert(houseRow(row))), k === 'in' ? 'Valor guardado.' : 'Retirada registrada.')) {
       d.close();
       await reload();
     }
@@ -74,7 +74,7 @@ function historyDialog(g, p) {
             }
           },
         }, icon('trash', 15)) : null))))))
-      : emptyState('piggy', 'Sem movimentos', 'Registre o primeiro aporte.'),
+      : emptyState('piggy', 'Sem movimentos', 'Guarde o primeiro valor.'),
   });
 }
 
@@ -102,7 +102,7 @@ export async function renderGoals() {
           {
             label: 'Excluir', icon: 'trash', danger: true,
             onclick: async () => {
-              if (!await confirmDialog(`Excluir a meta "${g.name}" e todo o histórico de aportes?`, { title: 'Excluir meta', danger: true, confirmText: 'Excluir' })) return;
+              if (!await confirmDialog(`Excluir a meta "${g.name}" e todo o histórico?`, { title: 'Excluir meta', danger: true, confirmText: 'Excluir' })) return;
               if (await run(null, () => q(sb.from('savings_goals').delete().eq('id', g.id)), 'Meta excluída.')) await reload();
             },
           },
@@ -114,7 +114,7 @@ export async function renderGoals() {
         h('div', {}, h('dt', {}, 'Data-alvo'), h('dd', {}, g.target_date ? dateBr(g.target_date) : '—')),
         h('div', {}, h('dt', {}, 'Guardar por mês'), h('dd', { class: 'num' }, p.monthly ? brl(p.monthly) : '—'))),
       edit && !g.archived ? h('div', { class: 'goal-actions' },
-        h('button', { type: 'button', class: 'btn small', onclick: () => depositDialog(g, 'in') }, icon('plus', 16), h('span', {}, 'Aportar')),
+        h('button', { type: 'button', class: 'btn small', onclick: () => depositDialog(g, 'in') }, icon('plus', 16), h('span', {}, 'Guardar')),
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => depositDialog(g, 'out') }, icon('minus', 16), h('span', {}, 'Retirar')),
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => historyDialog(g, p) }, 'Histórico')) : null);
   });
@@ -137,8 +137,8 @@ export async function renderGoals() {
     h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('calendar', 20)), h('span', { class: 'kpi-label' }, 'Para cumprir os prazos')), h('div', { class: 'kpi-value num' }, brl(monthly)),
       h('div', { class: 'kpi-sub' }, 'por mês, somando todas as metas'))),
   cards.length ? h('div', { class: 'grid accounts' }, ...cards)
-    : card(null, {}, emptyState('target', 'Nenhuma meta ainda', 'Crie uma meta (ex.: Reserva de emergência, Viagem) e registre os aportes.',
+    : card(null, {}, emptyState('target', 'Nenhuma meta ainda', 'Crie uma meta (ex.: Reserva de emergência, Viagem) e registre quanto guardou.',
       edit ? h('button', { type: 'button', class: 'btn', onclick: () => goalDialog() }, icon('plus', 18), h('span', {}, 'Criar meta')) : null)),
   (d.savingsGoals ?? []).some((g) => g.archived) ? h('label', { class: 'check' }, arch, ' Mostrar metas arquivadas') : null,
-  h('p', { class: 'hint' }, 'Os aportes são o controle do quanto você separou para a meta; eles não mexem no saldo das contas. Se o dinheiro sair de uma conta, lance também uma saída nela (ou guarde numa conta Poupança).'));
+  h('p', { class: 'hint' }, 'Os valores guardados aqui são o controle do quanto você separou para a meta e não mexem no saldo das contas. Se o dinheiro sair de uma conta, lance também uma despesa nela (ou guarde numa conta Poupança).'));
 }

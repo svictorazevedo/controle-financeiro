@@ -46,7 +46,7 @@ export async function renderTransactions() {
 
   const rerun = () => renderTransactions();
   const typeSeg = segmented('ftype', [
-    { value: 'all', label: 'Todos' }, { value: 'income', label: 'Entradas', cls: 'seg-income' }, { value: 'expense', label: 'Saídas', cls: 'seg-expense' },
+    { value: 'all', label: 'Todos' }, { value: 'income', label: 'Receitas', cls: 'seg-income' }, { value: 'expense', label: 'Despesas', cls: 'seg-expense' },
   ], filters.type, (v) => {
     filters.type = v;
     rerun();
@@ -80,7 +80,7 @@ export async function renderTransactions() {
   cat.prepend(h('option', { value: '' }, 'Todas as categorias'));
   if (filters.type === 'all') {
     const inc = categorySelect('x', 'income', '', { allowNone: false });
-    cat.append(h('optgroup', { label: '— Entradas —' }, ...[...inc.querySelectorAll('option')].map((o) => o.cloneNode(true))));
+    cat.append(h('optgroup', { label: '— Receitas —' }, ...[...inc.querySelectorAll('option')].map((o) => o.cloneNode(true))));
   }
   cat.value = filters.category;
   cat.addEventListener('change', () => {
@@ -114,7 +114,7 @@ export async function renderTransactions() {
       h('label', { class: 'sr-only', for: acc.id = 'f-acc' }, 'Conta'), acc,
       h('label', { class: 'sr-only', for: cat.id = 'f-cat' }, 'Categoria'), cat,
       mobile ? null : h('div', { class: 'search' }, icon('search', 16), search)),
-    h('label', { class: 'check' }, autoChk, ' Incluir automáticos (rendas fixas, descontos e parcelas)'));
+    h('label', { class: 'check' }, autoChk, ' Incluir automáticos (receitas fixas, despesas fixas e parcelas)'));
   const filterBtn = h('button', {
     type: 'button', class: `btn ghost filter-btn${active ? ' on' : ''}`, 'aria-expanded': String(!!filters.open),
     onclick: () => {
@@ -128,14 +128,14 @@ export async function renderTransactions() {
     : h('div', { class: 'toolbar card' }, typeSeg, extra);
 
   const summary = h('div', { class: 'summary-strip' },
-    h('div', {}, h('span', {}, 'Entradas'), h('strong', { class: 'num pos' }, brl(tot.income))),
-    h('div', {}, h('span', {}, 'Saídas'), h('strong', { class: 'num neg' }, brl(tot.expense))),
+    h('div', {}, h('span', {}, 'Receitas'), h('strong', { class: 'num pos' }, brl(tot.income))),
+    h('div', {}, h('span', {}, 'Despesas'), h('strong', { class: 'num neg' }, brl(tot.expense))),
     h('div', {}, h('span', {}, 'Saldo do período'), h('strong', { class: `num ${tot.balance < 0 ? 'neg' : ''}` }, brl(tot.balance))),
     h('div', {}, h('span', {}, 'Lançamentos'), h('strong', { class: 'num' }, String(list.length))));
 
   const txById = new Map(d.transactions.map((t) => [t.id, t]));
   const table = h('table', { class: 'data' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Descrição'), h('th', {}, 'Categoria'), h('th', {}, 'Conta'), h('th', {}, 'De'),
+    h('thead', {}, h('tr', {}, h('th', {}, 'Data'), h('th', {}, 'Descrição'), h('th', {}, 'Categoria'), h('th', {}, 'Conta'), h('th', {}, 'Pessoa'),
       h('th', { class: 'num' }, 'Valor'), h('th', { class: 'act' }, h('span', { class: 'sr-only' }, 'Ações')))),
     h('tbody', {}, ...list.map((m) => {
       const tx = m.source === 'tx' ? txById.get(m.id) : null;
@@ -145,8 +145,8 @@ export async function renderTransactions() {
         h('td', {}, h('div', { class: 'desc-cell' },
           h('span', { class: `mv-ico sm ${isIn ? 'in' : 'out'}` }, icon(isIn ? 'arrow_in' : 'arrow_out', 14)),
           h('span', {}, m.description),
-          isTransfer(m) ? h('span', { class: 'tag', title: 'Entre suas contas: não conta como gasto nem como entrada' }, 'transferência') : null,
-          m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Fixos e recorrentes)' }, m.detail) : null,
+          isTransfer(m) ? h('span', { class: 'tag', title: 'Entre suas contas: não conta como gasto nem como receita' }, 'transferência') : null,
+          m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Contas fixas)' }, m.detail) : null,
           m.attachment ? h('button', { type: 'button', class: 'icon-btn sm', title: 'Ver comprovante', 'aria-label': 'Ver comprovante', onclick: () => viewAttachment(m.attachment) }, icon('clip', 15)) : null)),
         h('td', {}, categoryChip(m.categoryId)),
         h('td', {}, accountName(m.accountId)),
@@ -157,13 +157,13 @@ export async function renderTransactions() {
           tx.attachment_path ? { label: 'Ver comprovante', icon: 'clip', onclick: () => viewAttachment(tx.attachment_path) } : null,
           { label: 'Duplicar', icon: 'layers', onclick: () => openTxDialog(tx, { copy: true, date: localToday() }) },
           { label: 'Excluir', icon: 'trash', danger: true, onclick: () => deleteTx(tx) },
-        ]) : m.source === 'auto' && canEdit('recorrentes') ? h('a', { class: 'icon-btn sm', href: '#/recorrentes', title: 'Editar em Fixos e recorrentes', 'aria-label': 'Editar em Fixos e recorrentes' }, icon('repeat', 15)) : null));
+        ]) : m.source === 'auto' && canEdit('recorrentes') ? h('a', { class: 'icon-btn sm', href: '#/recorrentes', title: 'Editar em Contas fixas', 'aria-label': 'Editar em Contas fixas' }, icon('repeat', 15)) : null));
     })));
 
   const exportCsv = () => {
-    const rows = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta', 'De', 'Valor']];
+    const rows = [['Data', 'Tipo', 'Descrição', 'Categoria', 'Conta', 'Pessoa', 'Valor']];
     for (const m of list) {
-      rows.push([dateBr(m.date), m.type === 'income' ? 'Entrada' : 'Saída', m.description, categoryChip(m.categoryId).textContent, accountName(m.accountId),
+      rows.push([dateBr(m.date), m.type === 'income' ? 'Receita' : 'Despesa', m.description, categoryChip(m.categoryId).textContent, accountName(m.accountId),
         residentName(m.residentId), ((m.type === 'income' ? 1 : -1) * m.amount / 100).toFixed(2).replace('.', ',')]);
     }
     const esc = (v) => {
@@ -207,7 +207,7 @@ export async function renderTransactions() {
             h('span', { class: 'mv-main' },
               h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, m.description),
                 isTransfer(m) ? h('span', { class: 'tag' }, 'transferência') : null,
-                m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Fixos e recorrentes)' }, m.detail || 'automático') : null,
+                m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Contas fixas)' }, m.detail || 'automático') : null,
                 m.attachment ? h('span', { class: 'clip', title: 'Tem comprovante' }, icon('clip', 14)) : null),
               h('span', { class: 'mv-meta' }, categoryLabel(m.categoryId), ' · ', accountName(m.accountId))),
             h('span', { class: `mv-val num ${isIn ? 'pos' : ''}` }, `${isIn ? '+' : '−'} ${brl(m.amount)}`)));
@@ -224,11 +224,11 @@ export async function renderTransactions() {
         onclick: () => openImportDialog({ accountId: filters.account && filters.account !== 'none' ? filters.account : null }),
       }, icon('upload', 18), h('span', {}, 'Importar extrato')) : null,
       canEdit('lancamentos') && !mobile ? h('button', { type: 'button', class: 'btn ghost', onclick: () => openVoiceDialog() }, icon('mic', 18), h('span', {}, 'Por voz')) : null,
-      canEdit('lancamentos') && !mobile ? h('button', { type: 'button', class: 'btn income', onclick: () => openTxDialog(null, { type: 'income' }) }, icon('arrow_in', 18), h('span', {}, 'Entrada')) : null,
-      canEdit('lancamentos') && !mobile ? h('button', { type: 'button', class: 'btn expense', onclick: () => openTxDialog(null, { type: 'expense' }) }, icon('arrow_out', 18), h('span', {}, 'Saída')) : null,
+      canEdit('lancamentos') && !mobile ? h('button', { type: 'button', class: 'btn income', onclick: () => openTxDialog(null, { type: 'income' }) }, icon('arrow_in', 18), h('span', {}, 'Receita')) : null,
+      canEdit('lancamentos') && !mobile ? h('button', { type: 'button', class: 'btn expense', onclick: () => openTxDialog(null, { type: 'expense' }) }, icon('arrow_out', 18), h('span', {}, 'Despesa')) : null,
     ],
   },
   toolbar, summary,
   list.length ? (mobile ? mobileList() : card(null, { cls: 'flush' }, h('div', { class: 'table-wrap' }, table)))
-    : card(null, { cls: 'flush' }, emptyState('receipt', 'Nenhum lançamento encontrado', 'Mude os filtros ou lance uma entrada/saída.')));
+    : card(null, { cls: 'flush' }, emptyState('receipt', 'Nenhum lançamento encontrado', 'Mude os filtros ou lance uma receita ou despesa.')));
 }

@@ -43,7 +43,7 @@ function barPath(x, y, w, hgt, r = 4) {
   return `M${x},${y + hgt}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + hgt}Z`;
 }
 
-/** Entradas x saídas por mês: barras agrupadas, com legenda, dica e tabela para leitores de tela. */
+/** Receitas x despesas por mês: barras agrupadas, com legenda, dica e tabela para leitores de tela. */
 export function trendChart(trend, { height = 240, current = null } = {}) {
   // No celular o desenho é feito numa largura menor: o texto do eixo fica legível em vez de encolher.
   const small = isMobile();
@@ -58,7 +58,7 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
   const barW = Math.min(26, (band * 0.62) / 2);
   const gap = 2;
 
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Entradas e saídas dos últimos ${trend.length} meses` });
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Receitas e despesas dos últimos ${trend.length} meses` });
   const axis = s('g', { class: 'axis' });
   for (let k = 0; k <= 4; k++) {
     const v = (max / 4) * k;
@@ -72,8 +72,8 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
     const xe = cx + gap / 2;
     const hit = s('rect', { class: `hit${t.month === current ? ' current' : ''}`, x: m.left + band * i + 2, y: m.top, width: band - 4, height: ih, rx: 6 });
     const tip = (ev) => showTip(ev, monthLabel(t.month), [
-      ['var(--series-income)', 'Entradas', brl(t.income)],
-      ['var(--series-expense)', 'Saídas', brl(t.expenses)],
+      ['var(--series-income)', 'Receitas', brl(t.income)],
+      ['var(--series-expense)', 'Despesas', brl(t.expenses)],
       `Resultado: ${brl(t.income - t.expenses)}`,
     ]);
     hit.addEventListener('mousemove', tip);
@@ -87,10 +87,10 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
   svg.append(axis);
 
   const legend = h('div', { class: 'legend' },
-    h('span', {}, h('i', { style: { background: 'var(--series-income)' } }), 'Entradas'),
-    h('span', {}, h('i', { style: { background: 'var(--series-expense)' } }), 'Saídas'));
+    h('span', {}, h('i', { style: { background: 'var(--series-income)' } }), 'Receitas'),
+    h('span', {}, h('i', { style: { background: 'var(--series-expense)' } }), 'Despesas'));
   const table = h('table', { class: 'sr-only' },
-    h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), h('th', {}, 'Entradas'), h('th', {}, 'Saídas'))),
+    h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), h('th', {}, 'Receitas'), h('th', {}, 'Despesas'))),
     h('tbody', {}, ...trend.map((t) => h('tr', {}, h('td', {}, monthLabel(t.month)), h('td', {}, brl(t.income)), h('td', {}, brl(t.expenses))))));
   return h('div', { class: 'chart' }, legend, svg, table);
 }

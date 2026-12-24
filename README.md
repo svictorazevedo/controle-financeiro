@@ -19,8 +19,8 @@ Navegador ──► GitHub Pages (HTML + JS, estático)
 
 | Área | O que faz |
 |---|---|
-| **Painel** | Saldo consolidado das contas; entradas, saídas e resultado do mês (com variação sobre o mês anterior); indicadores do dia (entradas, saídas, a pagar em 7 dias); gráfico de entradas x saídas dos últimos 6 meses; mini calendário; resumo do orçamento; metas em andamento; saídas por categoria; últimos lançamentos. |
-| **Painel** (v3.8) | Um número por bloco: **saldo nas contas** com a previsão em 15 dias, 1 mês e 3 meses; **resultado do mês**; avisos do que pede decisão; **quanto já gastei** (comparado ao mês anterior); **a pagar**; **gastos previstos** dos próximos 6 meses; **para onde foi**. O botão **Detalhes** abre a tela de detalhamento. |
+| **Início** | Saldo consolidado das contas; entradas, saídas e resultado do mês (com variação sobre o mês anterior); indicadores do dia (entradas, saídas, a pagar em 7 dias); gráfico de entradas x saídas dos últimos 6 meses; mini calendário; resumo do orçamento; metas em andamento; saídas por categoria; últimos lançamentos. |
+| **Início** (v3.8) | Um número por bloco: **saldo nas contas** com a previsão em 15 dias, 1 mês e 3 meses; **resultado do mês**; avisos do que pede decisão; **quanto já gastei** (comparado ao mês anterior); **a pagar**; **gastos previstos** dos próximos 6 meses; **para onde foi**. O botão **Detalhes** abre a tela de detalhamento. |
 | **Tema** (v3.8) | Escuro por padrão no app inteiro (o botão do sol troca para o claro). Cor com um só sentido: verde entra, coral sai, azul é ação, âmbar é atenção, sempre junto de sinal, ícone ou texto. |
 | **Lançamentos** | Entradas e saídas com data, conta, categoria, de quem é e **comprovante** (foto ou PDF, até 5 MB). Filtros por tipo, período, conta, categoria e busca. Editar, duplicar, excluir, exportar CSV. Atalho: tecla **N**. |
 | **Lançar por voz** | Botão de microfone ao lado de "Novo lançamento" (ou tecla **V**): você fala ("gastei 52 e 90 no mercado hoje no Nubank e 30 na farmácia"), a IA monta os lançamentos com valor, data, categoria, conta e pessoa, e você confere antes de salvar. O áudio não é gravado: o navegador converte a fala em texto e só o texto vai para a IA. Funciona no Chrome, Edge e Safari; nos outros, dá para digitar a frase. Sem IA configurada, o sistema preenche o que conseguir (valor, tipo, data) no formulário manual. |
@@ -32,18 +32,18 @@ Navegador ──► GitHub Pages (HTML + JS, estático)
 | **Cartões e faturas** (v3.4) | **Contas › Novo cartão**: só nome, **dia do fechamento** e **dia do vencimento**. Compra antes do fechamento cai na fatura do mês; no dia do fechamento ou depois, na seguinte; parcelas, uma em cada fatura; vencimento em fim de semana/feriado passa para o próximo dia útil. O card do cartão mostra a fatura **fechada a pagar**, a **aberta** e as **próximas** (com as parcelas), e **Ver faturas** lista cada uma com os itens. No vencimento a fatura é considerada paga pela conta escolhida (padrão: a primeira conta corrente), sem lançar nada. Faturas que venceram antes de você cadastrar o fechamento são tratadas como pagas fora do sistema. |
 | **Transferências** (v3.5) | **Contas › Transferir**: move dinheiro entre as suas contas. Muda o saldo de cada uma, mas não conta como gasto nem como entrada. Transferir para um cartão abate a fatura (pagamento adiantado). |
 | **Ciclo do salário** (v3.4) | Na renda fixa, escolha **"No último dia útil do mês"** (feriados nacionais e de Cuiabá). Cada salário abre um **ciclo** até a véspera do próximo, e o card no Painel mostra quanto entrou, quanto já saiu, o que **ainda vai sair** no ciclo (faturas, fixos, lançamentos futuros), **quanto sobra por dia** até o próximo salário e **por onde saiu** (Pix, cartão, dinheiro…). Cada gasto entra no ciclo pelo dia em que o dinheiro sai de verdade: Pix/débito/dinheiro no dia, cartão no vencimento da fatura; conta paga atrasada conta no ciclo do dia em que foi paga. Nada é escolhido à mão. Setas ‹ › mostram os ciclos anteriores. |
-| **Planejamento por torneiras** (v3.9) | Plano de gastos do ano por prioridade. Cada **torneira** é uma classificação (ex.: Vitais, Importantes, Desejos, Supérfluo): crie, edite, ordene. Cada gasto tem tipo (fixo, variável, dívida, compra única, anual), valor, meses e situação. O resumo compara, mês a mês, o planejado com o que deve entrar: **cabe**, **no limite** (90% ou mais) ou **passou**. É só plano: não mexe em saldo, lançamentos nem relatórios. Usa a permissão da tela Orçamento. |
+| **Plano do ano** (v3.9) | Plano de gastos do ano por prioridade. Cada **prioridade** é uma classificação (ex.: Vitais, Importantes, Desejos, Supérfluo): crie, edite, ordene. Cada gasto tem tipo (fixo, variável, dívida, compra única, anual), valor, meses e situação. O resumo compara, mês a mês, o planejado com o que deve entrar: **cabe**, **no limite** (90% ou mais) ou **passou**. É só plano: não mexe em saldo, lançamentos nem relatórios. Usa a permissão da tela Orçamento. |
 | **Contas** | Conta corrente, poupança, carteira, cartão de crédito, investimento. Saldo calculado sozinho (saldo inicial + movimentos), previsto para o fim do mês, extrato. |
-| **Fixos e recorrentes** | Rendas fixas (salário) e descontos automáticos: **% da renda** (dízimo), **valor fixo** (aluguel, internet), **parcelado** (some depois da última parcela). Entram sozinhos no dia do mês informado. Também a distribuição da renda em %. |
+| **Contas fixas** | Rendas fixas (salário) e descontos automáticos: **% da renda** (dízimo), **valor fixo** (aluguel, internet), **parcelado** (some depois da última parcela). Entram sozinhos no dia do mês informado. Também a distribuição da renda em %. |
 | **Categorias** | De entrada e de saída, com **subcategorias** e **cor**. 15 de saída e 5 de entrada já vêm criadas. |
-| **Orçamento** | Limite de gasto por categoria (todo mês ou só num mês), planejado x realizado com alerta de estouro, comparação com o mês anterior. |
+| **Limites de gastos** | Limite de gasto por categoria (todo mês ou só num mês), planejado x realizado com alerta de estouro, comparação com o mês anterior. |
 | **Metas** | Valor e data-alvo, aportes e retiradas, progresso, quanto guardar por mês para cumprir o prazo. |
 | **Relatórios** | 8 prontos: entradas, saídas, entradas x saídas mensal, próximas entradas, próximas saídas, totais mensais (12 meses), extrato por conta, saídas por categoria. **PDF, CSV e impressão.** |
 | **Calendário** | Mês inteiro com total de entradas e saídas por dia, resumo do mês e detalhe do dia. |
 | **Usuários** | Administradores e colaboradores (com ou sem login). **Permissão por tela**: sem acesso, ver ou editar. |
 | **Segurança** | Verificação em duas etapas (app autenticador). Quem ativa só acessa os dados com o código. |
 | **Configuração** | Nome, **moeda**, **logo** e **ícone** próprios; tema claro/escuro. |
-| **Celular** | Barra de navegação embaixo (Painel, Lançamentos, **+**, Calendário, Mais) e microfone no topo. Os formulários sobem de baixo, como folhas (arraste para baixo para fechar). Lançamentos aparecem agrupados por dia, e tocar num item abre editar, duplicar e excluir. Filtros ficam recolhidos e as tabelas viram cartões. A descrição sugere lançamentos anteriores e já preenche categoria e conta. Dá para instalar o site na tela inicial. |
+| **Celular** | Barra de navegação embaixo (Início, Lançamentos, **+**, Calendário, Mais) e microfone no topo. Os formulários sobem de baixo, como folhas (arraste para baixo para fechar). Lançamentos aparecem agrupados por dia, e tocar num item abre editar, duplicar e excluir. Filtros ficam recolhidos e as tabelas viram cartões. A descrição sugere lançamentos anteriores e já preenche categoria e conta. Dá para instalar o site na tela inicial. |
 | **Assistente de IA** | Chat sobre o mês: **Claude (Anthropic)**, APIs compatíveis com OpenAI e **Google Gemini**. |
 
 ### Quem pode fazer o quê
@@ -54,16 +54,16 @@ Navegador ──► GitHub Pages (HTML + JS, estático)
 
 | Tela | Padrão | Observação |
 |---|---|---|
-| Painel, Calendário, Relatórios, Assistente IA | ver | |
+| Início, Calendário, Relatórios, Assistente | ver | |
 | Lançamentos | editar | lança para si ou para a casa; altera os que lançou ou os seus |
-| Fixos e recorrentes | editar | só os próprios; os da casa são do admin |
+| Contas fixas | editar | só os próprios; os da casa são do admin |
 | Categorias | editar | criar e renomear; excluir é só do admin |
 | Metas | editar | |
-| Contas, Orçamento | ver | |
+| Contas e cartões, Limites de gastos | ver | |
 | Compras | editar | lança cupons e pesquisa preços; altera/exclui só os cupons que lançou |
 
 Essas regras ficam **no banco** (RLS), não só nas telas: valem mesmo que alguém chame a API do Supabase direto.
-Como Painel, Contas, Calendário e Relatórios são calculados a partir dos lançamentos, quem tem "ver" em qualquer
+Como Início, Contas e cartões, Calendário e Relatórios são calculados a partir dos lançamentos, quem tem "ver" em qualquer
 uma dessas telas consegue ler os lançamentos. Para esconder os valores de alguém, tire o acesso de todas elas.
 
 ---
@@ -75,9 +75,9 @@ uma dessas telas consegue ler os lançamentos. Para esconder os valores de algu�
 1. Crie uma conta e um projeto em <https://supabase.com> (plano Free). Anote a senha do banco.
 2. **SQL Editor › New query**: cole todo o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
    Ele cria as tabelas, as regras de acesso e o bucket privado de comprovantes.
-   Em seguida, numa nova query, rode também [`supabase/migrations/003_compras.sql`](supabase/migrations/003_compras.sql) (tela Compras).
+   Em seguida, numa nova query, rode também [`supabase/migrations/003_compras.sql`](supabase/migrations/003_compras.sql) (tela Cupons e preços).
    Depois, numa outra query, [`supabase/migrations/004_cartoes_ciclo.sql`](supabase/migrations/004_cartoes_ciclo.sql) (cartões, forma de pagamento e ciclo do salário).
-   Por fim, [`supabase/migrations/006_planejamento.sql`](supabase/migrations/006_planejamento.sql) (Planejamento por torneiras; sem ela o site não abre a casa).
+   Por fim, [`supabase/migrations/006_planejamento.sql`](supabase/migrations/006_planejamento.sql) (Plano do ano; sem ela o site não abre a casa).
 3. **Project Settings › API Keys**: copie a **Project URL** e a chave **publishable** (ou "anon").
    Cole as duas em [`js/config.js`](js/config.js).
    ⚠️ Nunca use a chave `service_role` / `sb_secret_...` no site. O app se recusa a funcionar com ela.
@@ -121,7 +121,7 @@ A chave de API não pode ficar no site, então ela vai para uma **Edge Function*
    deixe **Verify JWT with legacy secret** desligado (recomendação do Supabase): a própria função confere o login
    com `auth.getUser()` e recusa quem não está logado. Pelo terminal: `supabase functions deploy ai --no-verify-jwt`.
 4. Crie uma chave do Claude em <https://console.anthropic.com>.
-5. No site, como administrador: **Assistente IA › Claude (Anthropic)**, cole a chave e salve.
+5. No site, como administrador: **Assistente › Claude (Anthropic)**, cole a chave e salve.
    O modelo padrão é `claude-opus-5-5`. Para gastar menos, use `claude-sonnet-5-5` ou `claude-haiku-5-5`.
 
 Outros provedores:
@@ -142,7 +142,7 @@ A versão 2 muda o banco. **Siga esta ordem**: se o site novo for publicado ante
    "Conta principal"; as rendas e descontos também ficam nela; cada casa ganha as categorias de entrada.
    Depois, ajuste o **saldo inicial** das contas em *Contas* para o saldo bater com o do banco.
 2. **Edge Functions › ai**: cole de novo o conteúdo de [`supabase/functions/ai/index.ts`](supabase/functions/ai/index.ts) e publique
-   (agora ela respeita a permissão "Assistente IA" e o 2FA). Pelo terminal: `supabase functions deploy ai --no-verify-jwt`.
+   (agora ela respeita a permissão "Assistente" e o 2FA). Pelo terminal: `supabase functions deploy ai --no-verify-jwt`.
 3. Envie o código novo para o GitHub (`git push`). Em 1 a 2 minutos o Pages publica.
 
 **2FA**: o TOTP (app autenticador) vem ligado por padrão no Supabase. Confira em *Authentication › Multi-Factor*.
@@ -156,13 +156,13 @@ Cada pessoa ativa em **Minha conta › Verificação em duas etapas**.
    Só acrescenta colunas opcionais: nada é apagado.
 2. `git push`. Se o site subir antes do passo 1, salvar lançamentos dá erro ("column ... does not exist").
 3. No site: em **Contas**, edite cada cartão e informe o dia do **fechamento** e do **vencimento**; em
-   **Fixos e recorrentes**, edite o salário e escolha **"No último dia útil do mês"**.
+   **Contas fixas**, edite o salário e escolha **"No último dia útil do mês"**.
 
 ## Atualizar para a 3.3 (esconder valores e importar extrato)
 
 Só o site mudou: nada para rodar no Supabase. Basta o `git push` (se ainda não fez a atualização 3.2 abaixo, faça-a também).
 
-## Atualizar para a 3.2 (tela Compras)
+## Atualizar para a 3.2 (tela Cupons e preços)
 
 **Nesta ordem:**
 
