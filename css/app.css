@@ -1115,3 +1115,37 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
   .pay-chips .chip { font-size: .95rem; padding: .45rem .8rem; }
   .cycle .two-cols { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Painel: hoje x futuro (v3.6). Passado = cheio, azul; futuro = tracejado, âmbar. */
+.pos-wrap { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1rem; }
+.pos-sum { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
+.pos-step { flex: 1 1 150px; display: flex; flex-direction: column; gap: .15rem; padding: .7rem .9rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.pos-step span { font-size: .82rem; color: var(--text-2); }
+.pos-step strong { font-size: 1.3rem; }
+.pos-step.now { box-shadow: inset 4px 0 0 var(--accent); }
+.pos-step.later { box-shadow: inset 4px 0 0 var(--warn); }
+.pos-op { align-self: center; font-size: 1.3rem; font-weight: 700; color: var(--muted); }
+.pos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.pos-card { display: flex; flex-direction: column; gap: .8rem; }
+.pos-now { border-top: 4px solid var(--accent); }
+.pos-later { border: 1px dashed var(--warn); border-top: 4px dashed var(--warn); }
+.pos-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem; border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.pos-now .pos-badge { background: var(--info-soft); color: var(--accent); }
+.pos-later .pos-badge, .pos-check .pos-badge { background: var(--warn-soft); color: var(--warn); }
+.pos-card h2 { margin: 0; font-size: 1.1rem; }
+.pos-total { font-size: 2rem; font-weight: 750; line-height: 1.1; }
+.pos-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.pos-card .col-title { display: flex; justify-content: space-between; gap: .6rem; margin: .2rem 0 0; }
+.pos-later .mv-ico { background: var(--warn-soft); color: var(--warn); }
+.pos-more > summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: .6rem 0; min-height: 44px; }
+.pos-parts { list-style: none; margin: 0 0 .4rem; padding: 0 0 0 2.7rem; font-size: .88rem; }
+.pos-parts li { display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0; color: var(--text-2); }
+@media (max-width: 760px) {
+  .pos-grid { grid-template-columns: minmax(0, 1fr); }
+  .pos-sum { flex-direction: column; gap: .35rem; }
+  .pos-step { flex: none; flex-direction: row; justify-content: space-between; align-items: center; padding: .6rem .9rem; }
+  .pos-step strong { font-size: 1.1rem; }
+  .pos-op { display: none; }
+  .pos-step.later span::before { content: '− '; }
+  .pos-step.rest span::before { content: '= '; }
+}

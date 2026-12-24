@@ -407,7 +407,9 @@ export function cashEvents(data, from, to) {
   }
   // Fatura paga adiantada (transferência para o cartão): o dinheiro saiu neste dia; a fatura já vem abatida.
   for (const mv of movements(data, from, to, { transfers: true })) {
-    if (isTransfer(mv) && mv.type === 'income' && cards.has(mv.accountId)) out.push({ ...mv, type: 'expense', via: 'card' });
+    if (isTransfer(mv) && mv.type === 'income' && cards.has(mv.accountId)) {
+      out.push({ ...mv, type: 'expense', via: 'card', cardId: mv.accountId, accountId: cards.get(mv.accountId).pay_account_id ?? defaultPayAccount(data)?.id ?? null });
+    }
   }
   for (const card of cards.values()) {
     for (const inv of cardInvoices(data, card)) {
@@ -447,6 +449,56 @@ export function cycleSummary(data, date, today, residentId = null) {
     perDay: daysLeft > 0 ? Math.floor(left / daysLeft) : null,
     byVia: [...byVia].map(([via, amount]) => ({ via, amount })).sort((a, b) => b.amount - a.amount),
   };
+}
+
+// ---------------------------------------------------------------- real x a pagar
+/** Conta onde existe dinheiro de verdade (tudo menos cartão de crédito). */
+const holdsMoney = (a) => !!a && a.kind !== 'credit';
+
+/** Dinheiro que está de fato nas contas numa data: sem dívida de cartão e sem lançamentos "sem conta". */
+export function moneyInHand(data, date) {
+  const accounts = accountBalances(data, date).accounts.filter((r) => holdsMoney(r.account));
+  return { accounts, total: accounts.reduce((s, r) => s + r.balance, 0) };
+}
+
+/** Situação REAL: quanto há em cada conta hoje e o que de fato entrou e saiu delas no mês (até hoje). */
+export function realPosition(data, month, today) {
+  const hand = moneyInHand(data, today);
+  const byId = new Map(data.accounts.map((a) => [a.id, a]));
+  const last = dateFor(month, 31);
+  const to = today < last ? today : last;
+  const events = `${month}-01` > to ? [] : cashEvents(data, `${month}-01`, to).filter((e) => holdsMoney(byId.get(e.accountId)));
+  const sum = (type) => events.filter((e) => e.type === type).reduce((s, e) => s + e.amount, 0);
+  return { ...hand, events: events.reverse(), income: sum('income'), spent: sum('expense') };
+}
+
+/**
+ * EXPECTATIVA: o que ainda há para pagar e o que está reservado.
+ *  - bills: faturas e lançamentos futuros já conhecidos (todos) e fixos automáticos até o fim do mês que vem;
+ *  - unassigned: saídas já lançadas sem conta — não dá para saber se foram pagas;
+ *  - debts: cartões sem fechamento/vencimento cadastrados (dívida sem data);
+ *  - reserved: o que foi guardado em metas de economia.
+ */
+export function expectedPosition(data, today) {
+  const byId = new Map(data.accounts.map((a) => [a.id, a]));
+  const horizon = dateFor(addMonths(today.slice(0, 7), 1), 31);
+  const future = cashEvents(data, addDays(today, 1), dateFor(addMonths(today.slice(0, 7), 60), 31))
+    .filter((e) => (e.source !== 'auto' || e.date <= horizon) && (e.accountId == null || holdsMoney(byId.get(e.accountId))));
+  const bills = future.filter((e) => e.type === 'expense');
+  const incomes = future.filter((e) => e.type === 'income');
+  const from = firstMonth(data);
+  const unassigned = from ? movements(data, `${from}-01`, today).filter((m) => m.type === 'expense' && !byId.has(m.accountId)) : [];
+  const debts = accountBalances(data, today).accounts.filter((r) => r.account?.kind === 'credit' && !isCard(r.account) && r.balance < 0)
+    .map((r) => ({ account: r.account, amount: -r.balance }));
+  const live = new Set((data.savingsGoals ?? []).filter((g) => !g.archived).map((g) => g.id));
+  const reserved = Math.max((data.deposits ?? []).filter((d) => live.has(d.goal_id)).reduce((s, d) => s + Number(d.amount_cents), 0), 0);
+  const sum = (l) => l.reduce((s, e) => s + e.amount, 0);
+  const toPay = sum(bills) + sum(debts);
+  const toConfirm = sum(unassigned);
+  // Faturas futuras zeradas por pagamento adiantado (o crédito cobriu tudo): só para explicar por que não aparecem.
+  const covered = data.accounts.filter(isCard).flatMap((c) => cardInvoices(data, c).filter((i) => i.due > today && !i.total && i.items.some((x) => x.value > 0))
+    .map((i) => ({ due: i.due, card: c })));
+  return { horizon, bills, incomes, unassigned, debts, covered, reserved, toPay, toConfirm, toReceive: sum(incomes), left: moneyInHand(data, today).total - toPay - toConfirm - reserved };
 }
 
 /** Limite de uma categoria no mês: o do mês, senão o padrão (month = null). */

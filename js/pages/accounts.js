@@ -2,7 +2,7 @@
 // Cartão com dia de fechamento e de vencimento mostra as faturas (aberta, fechada a pagar, próximas).
 import { sb, q } from '../api.js';
 import { state, page, card, canEdit, field, input, select, moneyInput, colorPicker, houseRow, run, reload, emptyState, categoryChip } from '../ctx.js';
-import { accountBalances, localToday, dateFor, movements, sumBy, isCard, cardInvoices, invoiceStatus, defaultPayAccount } from '../finance.js';
+import { moneyInHand, accountBalances, localToday, dateFor, movements, sumBy, isCard, cardInvoices, invoiceStatus, defaultPayAccount } from '../finance.js';
 import { h, toast, brl, openDialog, confirmDialog, parseMoney, centsToInput, menuButton, monthLabel, dateBr, dateShort } from '../ui.js';
 import { icon, ACCOUNT_ICONS } from '../icons.js';
 import { openImportDialog } from './import.js';
@@ -149,7 +149,7 @@ export async function renderAccounts() {
             },
           },
         ]) : null),
-      h('div', { class: 'acc-balance' }, h('span', {}, cc ? 'Total a pagar (todas as faturas)' : 'Saldo atual'),
+      h('div', { class: 'acc-balance' }, h('span', {}, cc ? 'Total a pagar (todas as faturas)' : a ? 'Saldo atual' : 'A confirmar (não entra no saldo)'),
         h('strong', { class: `num ${r.balance < 0 ? 'neg' : ''}` }, brl(cc ? -r.balance : r.balance))),
       cc ? invoiceStats(a) : h('dl', { class: 'acc-stats' },
         h('div', {}, h('dt', {}, `Entradas em ${monthLabel(state.month, true)}`), h('dd', { class: 'num pos' }, brl(fl.income))),
@@ -169,10 +169,10 @@ export async function renderAccounts() {
     ],
   },
   h('div', { class: 'grid kpis three' },
-    h('section', { class: 'card kpi accent' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('bank', 20)), h('span', { class: 'kpi-label' }, 'Saldo consolidado')),
-      h('div', { class: 'kpi-value num' }, brl(now.total)), h('div', { class: 'kpi-sub' }, `${d.accounts.filter((a) => !a.archived).length} conta(s) ativa(s)`)),
+    h('section', { class: 'card kpi accent' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('bank', 20)), h('span', { class: 'kpi-label' }, 'Dinheiro nas contas')),
+      h('div', { class: 'kpi-value num' }, brl(moneyInHand(d, today).total)), h('div', { class: 'kpi-sub' }, 'Sem cartões e sem lançamentos sem conta')),
     h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('clock', 20)), h('span', { class: 'kpi-label' }, `Previsto em ${dateFor(state.month, 31).split('-').reverse().join('/')}`)),
-      h('div', { class: 'kpi-value num' }, brl(end.total)), h('div', { class: 'kpi-sub' }, 'Inclui automáticos, faturas e lançamentos futuros')),
+      h('div', { class: 'kpi-value num' }, brl(moneyInHand(d, dateFor(state.month, 31)).total)), h('div', { class: 'kpi-sub' }, 'Inclui automáticos, faturas e lançamentos futuros')),
     h('section', { class: 'card kpi' }, h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon('card', 20)), h('span', { class: 'kpi-label' }, 'Contas com saldo negativo')),
       h('div', { class: 'kpi-value num' }, String(now.accounts.filter((r) => r.balance < 0 && r.account?.kind !== 'credit').length)), h('div', { class: 'kpi-sub' }, 'Sem contar os cartões'))),
   cards.length ? h('div', { class: 'grid accounts' }, ...cards) : card(null, {}, emptyState('bank', 'Nenhuma conta', 'Cadastre suas contas bancárias, carteira e cartões.')));
