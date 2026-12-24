@@ -1241,3 +1241,43 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
   .hm-side { gap: .8rem; }
   .hm-cols { gap: .4rem; } .hm-cols span { font-size: .72rem; }
 }
+
+/* Planejamento por torneiras (v3.9) */
+.pl-top { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1rem; }
+.pl-top .dt-tabs { min-width: 0; }
+.pl-top select { width: auto; flex: none; }
+.pl-year { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .3rem; margin-top: 1.1rem; }
+.pl-m { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .55rem .15rem; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background .15s; }
+.pl-m:hover { background: var(--surface-2); }
+.pl-m[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
+.pl-m:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pl-bar { position: relative; height: 130px; width: min(30px, 74%); }
+.pl-bar i { position: absolute; left: 0; right: 0; bottom: 0; }
+.pl-bar .out { border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--series-expense) 42%, var(--surface)); }
+.pl-bar .inc { left: -4px; right: -4px; border-top: 3px solid var(--series-income); }
+.pl-m.tight .out, .hm-legend .pl-tight { background: var(--warn); }
+.pl-m.over .out, .hm-legend .pl-over { background: var(--series-expense); }
+.hm-legend .pl-inc { background: var(--series-income); height: 3px; width: 14px; }
+.hm-legend .pl-ok { background: color-mix(in srgb, var(--series-expense) 42%, var(--surface)); }
+.pl-wrap { flex-wrap: wrap; row-gap: .4rem; }
+.pl-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin-top: 1rem; padding: .8rem .4rem; border-radius: 14px; background: var(--surface-2); text-align: center; }
+.pl-facts span { display: block; font-size: .78rem; color: var(--muted); }
+.pl-facts strong { font-size: 1rem; }
+.hm .hm-card.w12 { grid-column: 1 / -1; }
+.hm-side .status { align-self: flex-start; margin-top: .7rem; }
+.pl-filter { max-width: 260px; }
+.pl-tap { display: flex; flex-direction: column; gap: .5rem; }
+.pl-tap h2::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: .55rem; border-radius: 4px; background: var(--c); }
+.pl-tap .card-head { margin: 0; }
+.pl-tap-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
+.pl-tap-total strong { font-size: 1.35rem; }
+.pl-item { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.pl-item:last-child { border-bottom: 0; }
+.pl-item .mv { flex: 1; min-width: 0; border-bottom: 0; }
+@media (max-width: 760px) {
+  .pl-top { flex-direction: column-reverse; align-items: stretch; }
+  .pl-top select { width: 100%; }
+  .pl-year { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .pl-bar { height: 84px; }
+  .pl-facts strong { font-size: .84rem; }
+}

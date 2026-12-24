@@ -33,11 +33,11 @@ const PALETTE = ['#5b8def', '#9a7bea', '#3fb6c6', '#d9a441'];   // sem verde nem
 let range = 1;   // horizonte escolhido no saldo previsto (0 = 15 dias, 1 = 1 mês, 2 = 3 meses)
 
 /** Valor com os centavos menores: o olho lê primeiro o que importa. */
-function amount(cents, cls = '') {
+export function amount(cents, cls = '') {
   const [int, dec] = brl(cents).split(',');
   return h('span', { class: `amt num ${cls}` }, int, dec ? h('small', {}, `,${dec}`) : null);
 }
-const block = (cls, title, href, ...body) => h('section', { class: `hm-card ${cls}` },
+export const block = (cls, title, href, ...body) => h('section', { class: `hm-card ${cls}` },
   h('header', {}, h('h2', {}, title), href ? h('a', { href, 'aria-label': `Detalhes: ${title}` }, 'Detalhes', icon('right', 16)) : null), ...body);
 const to = (v) => `#/detalhe?v=${v}`;
 

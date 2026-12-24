@@ -51,7 +51,7 @@ async function all(build) {
 
 export async function loadHouse() {
   const h0 = state.houseId;
-  const [house, residents, categories, accounts, incomes, goals, recurring, budgets, savingsGoals, deposits, ai, transactions] = await Promise.all([
+  const [house, residents, categories, accounts, incomes, goals, recurring, budgets, savingsGoals, deposits, ai, transactions, planTaps, planItems, planIncomes] = await Promise.all([
     q(sb.from('houses').select('id, name, currency, logo, icon').eq('id', h0).single()),
     q(sb.from('residents').select('id, name, role, user_id, permissions').eq('house_id', h0).order('created_at')),
     q(sb.from('categories').select('id, name, type, parent_id, color, is_default').eq('house_id', h0).order('name')),
@@ -64,10 +64,13 @@ export async function loadHouse() {
     q(sb.from('goal_deposits').select('*').eq('house_id', h0).order('date', { ascending: false })),
     q(sb.from('ai_settings').select('provider, model, base_url, key_hint').eq('house_id', h0).maybeSingle()),
     all(() => sb.from('transactions').select('*').eq('house_id', h0).order('date', { ascending: false }).order('created_at', { ascending: false })),
+    q(sb.from('plan_taps').select('*').eq('house_id', h0).order('position')),
+    all(() => sb.from('plan_items').select('*').eq('house_id', h0).order('created_at').order('id')),
+    q(sb.from('plan_incomes').select('*').eq('house_id', h0).order('created_at')),
   ]);
   const meRow = state.houses.find((x) => x.id === h0);
   const invites = meRow?.role === 'admin' ? await q(sb.from('invites').select('resident_id, expires_at').eq('house_id', h0)) : [];
-  state.d = { house, residents, categories, accounts, incomes, goals, recurring, budgets, savingsGoals, deposits, ai, invites, transactions };
+  state.d = { house, residents, categories, accounts, incomes, goals, recurring, budgets, savingsGoals, deposits, ai, invites, transactions, plan: { taps: planTaps, items: planItems, incomes: planIncomes } };
   setCurrency(house.currency);
   applyBranding();
   try {

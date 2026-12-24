@@ -36,3 +36,4 @@ update public.accounts set pay_account_id = null where id = t.id('cartaoK');
 update public.accounts set pay_account_id = t.id('contaK') where id = t.id('cartaoK');
 delete from public.accounts where id = t.id('contaK');
 select t.eq('referência limpa', coalesce((select pay_account_id::text from public.accounts where id = t.id('cartaoK')), 'null'), 'null');
+reset role;

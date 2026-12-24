@@ -1,0 +1,32 @@
+// v3.8: planejamento por torneiras.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { planYear, itemYear, itemInMonth, itemDone, fitStatus } from '../js/planning.js';
+
+const it = (name, kind, amount_cents, start_month, end_month, tap_id = 'a', extra = {}) => ({ name, kind, amount_cents, start_month, end_month, tap_id, year: 2027, status: 'pending', paid_cents: null, ...extra });
+
+test('peso de cada gasto no mês e no ano', () => {
+  const luz = it('Luz', 'fixed', 100, 1, 12);
+  const acordo = it('Acordo', 'debt', 80, 1, 5);
+  const iptu = it('IPTU', 'yearly', 1000, 9, null);
+  const semMes = it('Box', 'once', 1500, null, null);
+  assert.deepEqual([itemYear(luz), itemYear(acordo), itemYear(iptu), itemYear(semMes)], [1200, 400, 1000, 1500]);
+  assert.deepEqual([itemInMonth(acordo, 5), itemInMonth(acordo, 6), itemInMonth(iptu, 9), itemInMonth(iptu, 8), itemInMonth(semMes, 1)], [80, 0, 1000, 0, 0]);
+  assert.equal(itemDone({ ...iptu, status: 'paid', paid_cents: 900 }), 1000);
+  assert.equal(itemDone({ ...iptu, status: 'partial', paid_cents: 300 }), 300);
+});
+
+test('cabe, no limite e passou', () => {
+  assert.deepEqual([fitStatus(0, 100), fitStatus(89, 100), fitStatus(90, 100), fitStatus(100, 100), fitStatus(101, 100), fitStatus(5, 0)], ['empty', 'ok', 'tight', 'tight', 'over', 'over']);
+});
+
+test('plano do ano: meses, acumulado, torneiras e pendências', () => {
+  const p = planYear({
+    taps: [{ id: 'b', position: 1 }, { id: 'a', position: 0 }],
+    items: [it('Luz', 'fixed', 100, 1, 12), it('TV', 'once', 500, 2, null, 'b'), it('Box', 'once', 300, null, null, 'b'), it('Carro', 'once', null, null, null, 'b'), { ...it('Outro ano', 'fixed', 999, 1, 12), year: 2028 }],
+    incomes: [{ year: 2027, month_cents: Array(12).fill(400) }, { year: 2028, month_cents: Array(12).fill(9) }],
+  }, 2027);
+  assert.deepEqual([p.income, p.total, p.left, p.undatedTotal, p.noValue.length], [4800, 2000, 2800, 300, 1]);
+  assert.deepEqual(p.months.slice(0, 3).map((m) => [m.planned, m.left, m.accumulated, m.status]), [[100, 300, 300, 'ok'], [600, -200, 100, 'over'], [100, 300, 400, 'ok']]);
+  assert.deepEqual(p.byTap.map((t) => [t.tap.id, t.total, t.month(2)]), [['a', 1200, 100], ['b', 800, 500]]);
+});

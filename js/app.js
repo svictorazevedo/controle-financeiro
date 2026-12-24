@@ -8,6 +8,7 @@ import { h, $, clear, toast, monthLabel, initials, menuButton, openDialog, MOBIL
 import { icon } from './icons.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderDetail } from './pages/detail.js';
+import { renderPlanning } from './pages/planning.js';
 import { renderTransactions } from './pages/transactions.js';
 import { renderAccounts } from './pages/accounts.js';
 import { renderShopping } from './pages/shopping.js';
@@ -43,6 +44,7 @@ const ROUTES = [
   ['compras', 'Compras', 'cart', 'compras', 'Movimentação', renderShopping],
   ['contas', 'Contas', 'bank', 'contas', 'Movimentação', renderAccounts],
   ['recorrentes', 'Fixos e recorrentes', 'repeat', 'recorrentes', 'Movimentação', renderRecurring],
+  ['planejamento', 'Torneiras', 'filter', 'orcamento', 'Planejamento', renderPlanning],
   ['orcamento', 'Orçamento', 'pie', 'orcamento', 'Planejamento', renderBudget],
   ['metas', 'Metas', 'target', 'metas', 'Planejamento', renderGoals],
   ['categorias', 'Categorias', 'tag', 'categorias', 'Planejamento', renderCategories],
