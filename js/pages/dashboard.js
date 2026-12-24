@@ -1,26 +1,11 @@
-// Painel: hoje x futuro, indicadores do mês e do dia, tendência, mini calendário,
-// orçamento, metas e últimos lançamentos.
-import { state, page, card, perm, canEdit, categoryChip, accountName, emptyState, btn } from '../ctx.js';
-import { monthSummary, trend, budgetStatus, goalProgress, calendarMonth, movements, localToday, addDays, addMonths, sumBy, dateFor } from '../finance.js';
-import { trendChart, donut, progress } from '../charts.js';
-import { h, brl, monthLabel, dateShort, dateLong, pctText } from '../ui.js';
+// Painel: visão consolidada para decidir num olhar. Nada de listas dia a dia aqui: cada quadro
+// tem "Ver detalhes", que abre a tela de detalhamento (detail.js).
+import { state, page, card, perm } from '../ctx.js';
+import { realPosition, expectedPosition, balanceForecast, monthlyForecast, budgetStatus, goalProgress, calendarMonth, localToday, addDays, addMonths, sameDayIn } from '../finance.js';
+import { trendChart, donut, progress, forecastChart } from '../charts.js';
+import { h, brl, monthLabel, dateShort, pctText } from '../ui.js';
 import { icon } from '../icons.js';
-import { openTxDialog, canChangeTx } from './tx.js';
-import { cycleCard } from './cycle.js';
-import { positionPanels } from './position.js';
-
-function kpi(label, value, { iconName, tone = '', sub = null, delta = null, deltaGood = true } = {}) {
-  let deltaEl = null;
-  if (delta !== null && Number.isFinite(delta)) {
-    const up = delta >= 0;
-    const good = up === deltaGood;
-    deltaEl = h('span', { class: `delta ${good ? 'good' : 'bad'}` }, icon(up ? 'up_trend' : 'down_trend', 14), `${Math.abs(Math.round(delta * 100))}%`);
-  }
-  return h('section', { class: `card kpi ${tone}` },
-    h('div', { class: 'kpi-top' }, h('span', { class: 'kpi-ico' }, icon(iconName, 20)), h('span', { class: 'kpi-label' }, label)),
-    h('div', { class: 'kpi-value num' }, value),
-    h('div', { class: 'kpi-sub' }, deltaEl, sub ? h('span', {}, sub) : null));
-}
+import { byCategory } from './detail.js';
 
 export function miniCalendar(data, month, { onPick, selected = null } = {}) {
   const days = calendarMonth(data, month);
@@ -44,108 +29,86 @@ export function miniCalendar(data, month, { onPick, selected = null } = {}) {
   return grid;
 }
 
-function movementRow(mv) {
-  const isIn = mv.type === 'income';
-  const tx = mv.source === 'tx' ? state.d.transactions.find((t) => t.id === mv.id) : null;
-  const editable = tx && canChangeTx(tx);
-  const inner = [
-    h('span', { class: `mv-ico ${isIn ? 'in' : 'out'}` }, icon(isIn ? 'arrow_in' : 'arrow_out', 16)),
-    h('span', { class: 'mv-main' },
-      h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, mv.description), mv.source === 'auto' ? h('span', { class: 'tag' }, 'automático') : null,
-        mv.attachment ? h('span', { class: 'clip', title: 'Tem comprovante' }, icon('clip', 14)) : null),
-      h('span', { class: 'mv-meta' }, dateShort(mv.date), ' · ', categoryChip(mv.categoryId), ' · ', accountName(mv.accountId))),
-    h('span', { class: `mv-val num ${isIn ? 'pos' : 'neg'}` }, `${isIn ? '+' : '−'} ${brl(mv.amount)}`)];
-  return editable
-    ? h('li', {}, h('button', { type: 'button', class: 'mv tap', title: 'Editar', onclick: () => openTxDialog(tx) }, ...inner))
-    : h('li', { class: 'mv' }, ...inner);
+const tone = (v) => (v < 0 ? 'neg' : '');
+const more = (view, label = 'Ver detalhes') => h('a', { class: 'more-link', href: `#/detalhe?v=${view}` }, label, icon('right', 16));
+const metric = (label, value, sub, view, cls = '') => h('section', { class: 'card metric w3' },
+  h('span', { class: 'metric-label' }, label), h('strong', { class: `metric-value num ${cls}` }, value), h('span', { class: 'metric-sub' }, sub), more(view));
+
+/** Pendências que pedem uma decisão (some quando não há nenhuma). */
+function todoCard(x, f, today) {
+  const items = [];
+  const add = (cls, ic, text, href) => items.push(h('li', { class: cls }, h('a', { href }, icon(ic, 20), h('span', {}, text), icon('right', 16))));
+  if (f.lowest && f.lowest.likely < 0) add('bad', 'alert', `No ritmo atual, o saldo fica negativo a partir de ${dateShort(f.series.find((p) => p.likely < 0).date)}`, '#/detalhe?v=projecao');
+  else if (f.pace && f.lowest && f.lowest.likely < f.pace.perDay * 7) add('', 'alert', `Saldo apertado: no ritmo atual, chega a ${brl(f.lowest.likely)} em ${dateShort(f.lowest.date)}`, '#/detalhe?v=projecao');
+  const soon = x.bills.filter((b) => b.date <= addDays(today, 15));
+  if (soon.length) add('', 'clock', `${soon.length} conta(s) vencem nos próximos 15 dias: ${brl(soon.reduce((s, b) => s + b.amount, 0))}`, '#/detalhe?v=apagar');
+  if (x.unassigned.length) add('', 'alert', `${x.unassigned.length} lançamento(s) sem conta: confirme se já pagou (${brl(x.toConfirm)})`, '#/detalhe?v=confirmar');
+  if (x.debts.length) add('', 'card', 'Cartão sem vencimento cadastrado', '#/contas');
+  const over = budgetStatus(state.d, state.month).rows.filter((r) => r.status === 'over');
+  if (over.length) add('', 'pie', `Orçamento estourado em ${over.map((r) => r.category.name).join(', ')}`, '#/orcamento');
+  return items.length ? card('Precisa da sua atenção', { cls: 'w12' }, h('ul', { class: 'todo' }, ...items)) : null;
+}
+
+function forecastCard(f, today) {
+  const points = [['Em 15 dias', addDays(today, 15), '15 dias'], ['Em 1 mês', sameDayIn(today, 1), '1 mês'], ['Em 3 meses', sameDayIn(today, 3), '3 meses']];
+  const tile = (label, value, small) => h('div', {}, h('span', {}, label), h('strong', { class: `num ${tone(value)}` }, brl(value)), h('small', {}, small));
+  return card('Quanto vou ter', { cls: 'w7', sub: f.pace ? 'Saldo previsto se você continuar gastando no ritmo atual' : 'Saldo previsto com o que está cadastrado' },
+    h('div', { class: 'fc-tiles' }, tile('Hoje', f.start, 'nas contas'),
+      ...points.map(([label, date]) => tile(label, f.at(date).likely, dateShort(date)))),
+    forecastChart(f.series, { marks: [{ date: today, label: 'Hoje' }, ...points.map(([, date, label]) => ({ date, label }))] }),
+    h('p', { class: 'metric-sub' }, f.lowest ? `Menor saldo do período: ${brl(f.lowest.likely)} em ${dateShort(f.lowest.date)}. ` : '',
+      f.pace ? 'Linha tracejada: só o que está cadastrado, sem os gastos do dia a dia.' : ''),
+    more('projecao', 'Ver como foi calculado'));
+}
+
+function monthsCard(months, pace) {
+  const max = Math.max(...months.map((m) => m.total), 1);
+  return card('Gastos projetados', { cls: 'w5', sub: `Próximos ${months.length} meses: ${brl(months.reduce((s, m) => s + m.total, 0))} no total` },
+    h('ul', { class: 'fm' }, ...months.map((m) => h('li', {}, h('span', {}, `${monthLabel(m.month, true)}/${m.month.slice(2, 4)}`),
+      h('span', { class: 'bar', title: `Já cadastrado ${brl(m.known)} · dia a dia ${brl(m.everyday)}` }, h('i', { style: { width: `${(m.known / max) * 100}%` } }), h('i', { style: { width: `${(m.everyday / max) * 100}%` } })),
+      h('span', { class: 'num' }, brl(m.total))))),
+    pace ? h('div', { class: 'legend small' }, h('span', {}, h('i', { class: 'lg-known' }), 'Já cadastrado'), h('span', {}, h('i', { class: 'lg-day' }), 'Estimativa do dia a dia')) : null,
+    more('projecao'));
 }
 
 export async function renderDashboard() {
   const d = state.d;
   const month = state.month;
   const today = localToday();
-  const sm = monthSummary(d, month);
-  const prev = sumBy(movements(d, `${addMonths(month, -1)}-01`, dateFor(addMonths(month, -1), 31)));
-  const t = sm.totals;
-  const rel = (cur, old) => (old ? (cur - old) / old : null);
+  const m = monthLabel(month, true);
+  const real = realPosition(d, month, today);
+  const x = expectedPosition(d, today);
+  const f = balanceForecast(d, today, sameDayIn(today, 3));
+  const months = monthlyForecast(d, today, 6);
+  const next = x.bills[0];
+  const history = Array.from({ length: 6 }, (_, k) => {
+    const mm = addMonths(month, k - 5);
+    const r = realPosition(d, mm, today);
+    return { month: mm, income: r.income, expenses: r.spent };
+  });
+  const cats = byCategory(real.events.filter((e) => e.type === 'expense'));
 
-  const showFinance = perm('lancamentos') || perm('contas') || perm('painel');
-  const kpis = h('div', { class: 'grid kpis three' },
-    kpi('Entradas do mês', brl(t.income), { iconName: 'arrow_in', tone: 'in', delta: rel(t.income, prev.income), sub: 'vs. mês anterior' }),
-    kpi('Gastos do mês', brl(t.expenses), { iconName: 'arrow_out', tone: 'out', delta: rel(t.expenses, prev.expense), deltaGood: false, sub: 'com compras no cartão, vs. mês anterior' }),
-    kpi('Resultado do mês', brl(t.balance), {
-      iconName: t.balance < 0 ? 'down_trend' : 'up_trend', tone: t.balance < 0 ? 'neg' : 'pos',
-      sub: t.income ? `${pctText(Math.max(t.balance, 0) / t.income)} da renda sobrou` : 'Sem entradas no mês',
-    }));
+  const budget = budgetStatus(d, month);
+  const budgetCard = budget.planned && perm('orcamento') ? card('Orçamento do mês', { sub: `${brl(budget.spent)} de ${brl(budget.planned)}` },
+    progress(budget.spent / budget.planned, budget.spent > budget.planned ? 'over' : 'ok'),
+    h('a', { class: 'more-link', href: '#/orcamento' }, 'Ver detalhes', icon('right', 16))) : null;
+  const goals = (d.savingsGoals ?? []).filter((g) => !g.archived).map((g) => ({ g, p: goalProgress(g, d.deposits ?? [], today) })).filter((g) => g.p.status !== 'done').slice(0, 3);
+  const goalsCard = goals.length && perm('metas') ? card('Metas', {}, h('ul', { class: 'goal-list' }, ...goals.map(({ g, p }) => h('li', {},
+    h('div', { class: 'bl-top' }, h('strong', {}, g.name), h('span', { class: 'num' }, pctText(p.ratio))), progress(p.ratio, p.status === 'late' ? 'over' : 'ok', g.color)))),
+  h('a', { class: 'more-link', href: '#/metas' }, 'Ver detalhes', icon('right', 16))) : null;
 
-  // Hoje
-  const todayMv = movements(d, today, today);
-  const ts = sumBy(todayMv);
-  const next7 = movements(d, addDays(today, 1), addDays(today, 7)).filter((m) => m.type === 'expense');
-  const todayCard = card(`Hoje, ${dateLong(today)}`, { cls: 'today-card span-3 o-today' },
-    h('div', { class: 'today-grid' },
-      h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Entradas hoje'), h('strong', { class: 'num pos' }, brl(ts.income))),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Saídas hoje'), h('strong', { class: 'num neg' }, brl(ts.expense))),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Lançamentos hoje'), h('strong', { class: 'num' }, String(todayMv.length))),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'A pagar em 7 dias'), h('strong', { class: 'num' }, brl(next7.reduce((s, m) => s + m.amount, 0))),
-        h('small', { class: 'muted' }, `${next7.length} conta(s)`))));
-
-  // Tendência + mini calendário
-  const trendCard = card('Entradas x saídas', { sub: 'Últimos 6 meses', cls: 'span-2 o-trend' }, trendChart(trend(d, month, 6), { current: month }));
-  const calCard = card(monthLabel(month), {
-    sub: 'Dias com movimentação', cls: 'o-cal',
-    actions: perm('calendario') ? h('a', { class: 'link', href: '#/calendario' }, 'Abrir calendário') : null,
-  }, miniCalendar(d, month, { onPick: (date) => { location.hash = `#/calendario?d=${date}`; } }),
-  h('div', { class: 'legend small' }, h('span', {}, h('i', { class: 'dot in' }), 'Entrada'), h('span', {}, h('i', { class: 'dot out' }), 'Saída')));
-
-  // Orçamento
-  const bs = budgetStatus(d, month);
-  const brows = bs.rows.filter((r) => r.planned).sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0)).slice(0, 5);
-  const budgetCard = perm('orcamento') || perm('painel') ? card('Orçamento do mês', {
-    cls: 'span-2 o-budget',
-    sub: bs.planned ? `${brl(bs.spent)} de ${brl(bs.planned)} planejados` : null,
-    actions: perm('orcamento') ? h('a', { class: 'link', href: '#/orcamento' }, 'Detalhar') : null,
-  }, brows.length ? h('ul', { class: 'budget-list' }, ...brows.map((r) => h('li', {},
-    h('div', { class: 'bl-top' }, h('span', { class: 'cat-chip' }, h('i', { style: { background: r.category.color } }), r.category.name),
-      h('span', { class: 'num' }, `${brl(r.spent)} / ${brl(r.planned)}`)),
-    progress(r.ratio, r.status),
-    r.status === 'over' ? h('small', { class: 'status-text over' }, icon('alert', 14), `Passou ${brl(-r.remaining)}`) : null)))
-    : emptyState('pie', 'Sem orçamento', 'Defina limites de gasto por categoria.', canEdit('orcamento') ? btn('Definir limites', { cls: 'small ghost', onclick: () => { location.hash = '#/orcamento'; } }) : null)) : null;
-
-  // Metas
-  const goals = (d.savingsGoals ?? []).filter((g) => !g.archived).map((g) => ({ g, p: goalProgress(g, d.deposits ?? [], today) }))
-    .filter((x) => x.p.status !== 'done').slice(0, 4);
-  const goalsCard = card('Metas em andamento', { cls: 'o-goals', actions: perm('metas') ? h('a', { class: 'link', href: '#/metas' }, 'Ver metas') : null },
-    goals.length ? h('ul', { class: 'goal-list' }, ...goals.map(({ g, p }) => h('li', {},
-      h('div', { class: 'bl-top' }, h('strong', {}, g.name), h('span', { class: 'num' }, pctText(p.ratio))),
-      progress(p.ratio, p.status === 'late' ? 'over' : 'ok', g.color),
-      h('small', { class: 'muted' }, `${brl(p.saved)} de ${brl(p.target)}`, p.monthly ? ` · ${brl(p.monthly)}/mês até ${dateShort(g.target_date)}` : '',
-        p.status === 'late' ? ' · prazo vencido' : ''))))
-      : emptyState('target', 'Nenhuma meta em andamento', 'Crie metas de economia com valor e data.'));
-
-  // Categorias + últimos lançamentos
-  const catCard = card('Saídas por categoria', { sub: monthLabel(month), cls: 'o-cat' },
-    sm.expensesByCategory.length ? donut(sm.expensesByCategory, { total: 'Saídas' }) : emptyState('pie', 'Nenhuma saída no mês', null));
-  const launched = movements(d, `${month}-01`, dateFor(month, 31), { automatic: false }).reverse();
-  const lastIn = launched.filter((m) => m.type === 'income').slice(0, 5);
-  const lastOut = launched.filter((m) => m.type === 'expense').slice(0, 5);
-  const lastCard = card('Últimos lançamentos', {
-    cls: 'span-2 o-last',
-    actions: perm('lancamentos') ? h('a', { class: 'link', href: '#/lancamentos' }, 'Ver todos') : null,
-  }, h('div', { class: 'two-cols' },
-    h('div', {}, h('h3', { class: 'col-title' }, icon('arrow_in', 16), 'Entradas'),
-      lastIn.length ? h('ul', { class: 'mv-list' }, ...lastIn.map(movementRow)) : h('p', { class: 'muted small' }, 'Nenhuma entrada lançada no mês.')),
-    h('div', {}, h('h3', { class: 'col-title' }, icon('arrow_out', 16), 'Saídas'),
-      lastOut.length ? h('ul', { class: 'mv-list' }, ...lastOut.map(movementRow)) : h('p', { class: 'muted small' }, 'Nenhuma saída lançada no mês.'))));
-
-  page('Painel', {
-    subtitle: `Visão geral de ${monthLabel(month)}`,
-  },
-  showFinance ? positionPanels() : null,
-  showFinance ? kpis : null,
-  h('div', { class: 'grid dash' },
-    showFinance ? cycleCard() : null,
-    todayCard, trendCard, calCard,
-    budgetCard, goalsCard,
-    lastCard, catCard));
+  page('Painel', { subtitle: `Sua situação financeira em ${monthLabel(month)}` },
+    h('div', { class: 'dash2' }, ...[
+      metric('Tenho hoje', brl(real.total), `em ${real.accounts.filter((r) => !r.account.archived).length} contas`, 'saldo', tone(real.total)),
+      metric(`Já paguei em ${m}`, brl(real.spent), 'total que saiu das contas', 'gastos'),
+      metric(`Recebi em ${m}`, brl(real.income), real.income >= real.spent ? `${brl(real.income - real.spent)} a mais do que saiu` : `${brl(real.spent - real.income)} a menos do que saiu`, 'receitas'),
+      metric('Falta pagar', brl(x.toPay), next ? `próxima: ${dateShort(next.date)}, ${brl(next.amount)}` : 'nenhuma conta cadastrada', 'apagar'),
+      todoCard(x, f, today),
+      forecastCard(f, today),
+      monthsCard(months, f.pace),
+      card('Recebido x pago', { cls: 'w7', sub: 'Últimos 6 meses' }, trendChart(history, { current: month }), more('receitas')),
+      card('Para onde foi o dinheiro', { cls: 'w5', sub: `Pago em ${monthLabel(month)}` },
+        cats.length ? donut(cats, { total: 'Pago', max: 5 }) : h('p', { class: 'muted small' }, 'Nenhum gasto pago neste mês.'), more('gastos')),
+      budgetCard, goalsCard,
+    ].filter(Boolean)));
 }

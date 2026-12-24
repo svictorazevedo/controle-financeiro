@@ -7,6 +7,7 @@ import { addMonths, localToday } from './finance.js';
 import { h, $, clear, toast, monthLabel, initials, menuButton, openDialog, MOBILE_MQ, isPrivate, setPrivate } from './ui.js';
 import { icon } from './icons.js';
 import { renderDashboard } from './pages/dashboard.js';
+import { renderDetail } from './pages/detail.js';
 import { renderTransactions } from './pages/transactions.js';
 import { renderAccounts } from './pages/accounts.js';
 import { renderShopping } from './pages/shopping.js';
@@ -425,6 +426,14 @@ async function render() {
     if (!state.d || state.d.house.id !== state.houseId) {
       if (!state.d) $('#app').replaceChildren(h('div', { class: 'loading' }, h('span', { class: 'spinner' }), 'Carregando…'));
       await loadHouse();
+    }
+    // Detalhamento do Painel: tela própria, sem item no menu (o Painel continua marcado).
+    if (route === 'detalhe' && allowed('painel')) {
+      renderShell('painel');
+      await renderDetail();
+      if (rendering !== location.hash) scrollTo(0, 0);
+      rendering = location.hash;
+      return;
     }
     let def = ROUTES.find((r) => r[0] === route);
     if (!def || !allowed(def[3])) def = ROUTES.find((r) => allowed(r[3]));

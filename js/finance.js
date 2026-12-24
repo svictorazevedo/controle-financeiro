@@ -501,6 +501,60 @@ export function expectedPosition(data, today) {
   return { horizon, bills, incomes, unassigned, debts, covered, reserved, toPay, toConfirm, toReceive: sum(incomes), left: moneyInHand(data, today).total - toPay - toConfirm - reserved };
 }
 
+/** Mesmo dia, n meses depois (31/12 + 2 meses = 28/02). */
+export const sameDayIn = (date, n) => dateFor(addMonths(date.slice(0, 7), n), Number(date.slice(8)));
+
+/**
+ * Ritmo do dia a dia: média diária do que saiu das contas e das compras à vista no cartão nos últimos 90 dias
+ * (ou desde o primeiro lançamento). Fora: parcelas, faturas e fixos (já entram pela data) e transferências. null = menos de 14 dias.
+ */
+export function dailyPace(data, today) {
+  const byId = new Map(data.accounts.map((a) => [a.id, a]));
+  const list = movements(data, addDays(today, -89), today, { automatic: false }).filter((m) => m.type === 'expense' && byId.has(m.accountId) && (m.installments ?? 1) <= 1);
+  if (!list.length) return null;
+  const days = dayDiff(list[0].date, today) + 1;
+  if (days < 14) return null;
+  return { days, perDay: Math.round(list.reduce((s, m) => s + m.amount, 0) / days) };
+}
+
+/** Fluxo já conhecido depois de hoje até uma data: rendas, faturas, fixos e lançamentos futuros. */
+function knownFlow(data, today, to) {
+  const byId = new Map(data.accounts.map((a) => [a.id, a]));
+  return cashEvents(data, addDays(today, 1), to).filter((e) => e.accountId == null || holdsMoney(byId.get(e.accountId)));
+}
+
+/**
+ * Projeção do saldo, dia a dia. `known` = só o que está cadastrado; `likely` = também desconta o ritmo do dia a dia.
+ * Lançamentos sem conta (a confirmar) não entram.
+ */
+export function balanceForecast(data, today, to) {
+  const pace = dailyPace(data, today);
+  const start = moneyInHand(data, today).total;
+  const flow = knownFlow(data, today, to);
+  const series = [{ date: today, known: start, likely: start }];
+  let known = start;
+  let i = 0;
+  for (let n = 1, date = addDays(today, 1); date <= to; n++, date = addDays(date, 1)) {
+    while (i < flow.length && flow[i].date <= date) known += signed(flow[i++]);
+    series.push({ date, known, likely: known - (pace ? pace.perDay * n : 0) });
+  }
+  const lowest = series.slice(1).reduce((a, p) => (!a || p.likely < a.likely ? p : a), null);
+  return { start, pace, series, flow, lowest, at: (date) => series.find((p) => p.date === date) ?? null };
+}
+
+/** Gastos e entradas projetados para os próximos n meses inteiros. */
+export function monthlyForecast(data, today, n = 6) {
+  const first = addMonths(today.slice(0, 7), 1);
+  const f = balanceForecast(data, today, dateFor(addMonths(first, n - 1), 31));
+  return Array.from({ length: n }, (_, k) => {
+    const month = addMonths(first, k);
+    const of = (type) => f.flow.filter((e) => e.type === type && e.date.startsWith(month)).reduce((s, e) => s + e.amount, 0);
+    const known = of('expense');
+    const everyday = f.pace ? f.pace.perDay * daysInMonth(month) : 0;
+    return { month, income: of('income'), known, everyday, total: known + everyday, balance: f.at(dateFor(month, 31)).likely };
+  });
+}
+
 /** Limite de uma categoria no mês: o do mês, senão o padrão (month = null). */
 export function budgetFor(budgets, categoryId, month) {
   return budgets.find((b) => b.category_id === categoryId && b.month === month)

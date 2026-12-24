@@ -7,7 +7,7 @@ document.addEventListener('pointerdown', (e) => {
 }, { passive: true });
 addEventListener('scroll', () => hideTip(), { passive: true });
 
-function showTip(ev, title, lines) {
+export function showTip(ev, title, lines) {
   const tip = $('#tooltip');
   while (tip.firstChild) tip.removeChild(tip.firstChild);
   tip.append(h('b', {}, title), ...lines.map((l) => (Array.isArray(l)
@@ -49,7 +49,7 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
   const small = isMobile();
   const W = small ? 360 : 640;
   const H = small ? 220 : height;
-  const m = { top: 12, right: 6, bottom: 28, left: small ? 52 : 64 };
+  const m = { top: 12, right: 6, bottom: 28, left: small ? 64 : 68 };
   const iw = W - m.left - m.right;
   const ih = H - m.top - m.bottom;
   const max = niceMax(Math.max(...trend.flatMap((t) => [t.income, t.expenses])));
@@ -93,6 +93,49 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
     h('thead', {}, h('tr', {}, h('th', {}, 'Mês'), h('th', {}, 'Entradas'), h('th', {}, 'Saídas'))),
     h('tbody', {}, ...trend.map((t) => h('tr', {}, h('td', {}, monthLabel(t.month)), h('td', {}, brl(t.income)), h('td', {}, brl(t.expenses))))));
   return h('div', { class: 'chart' }, legend, svg, table);
+}
+
+/** Linha do saldo previsto (área) + linha tracejada só com o que está cadastrado. marks: [{ date, label }] */
+export function forecastChart(series, { marks = [] } = {}) {
+  const small = isMobile();
+  const W = small ? 360 : 720;
+  const H = small ? 200 : 230;
+  const m = { top: 14, right: 14, bottom: 28, left: small ? 66 : 70 };
+  const iw = W - m.left - m.right;
+  const ih = H - m.top - m.bottom;
+  const all = series.flatMap((p) => [p.known, p.likely]);
+  const low = Math.min(0, ...all);
+  const max = niceMax(Math.max(...all));
+  const min = low < 0 ? -niceMax(-low) : 0;
+  const x = (i) => m.left + (i / Math.max(series.length - 1, 1)) * iw;
+  const y = (v) => m.top + ih - ((v - min) / (max - min)) * ih;
+  const path = (key) => series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Saldo previsto dia a dia' });
+  const axis = s('g', { class: 'axis' });
+  for (const v of [...new Set([min, 0, max / 2, max])]) {
+    svg.append(s('line', { class: v === 0 ? 'baseline' : 'gridline', x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
+    axis.append(s('text', { x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, brlCompact(v)));
+  }
+  svg.append(s('path', { class: 'fc-area', d: `${path('likely')}L${x(series.length - 1)},${y(0)}L${x(0)},${y(0)}Z` }),
+    s('path', { class: 'fc-known', d: path('known') }), s('path', { class: 'fc-line', d: path('likely') }));
+  for (const k of marks) {
+    const i = series.findIndex((p) => p.date === k.date);
+    if (i < 0) continue;
+    svg.append(s('circle', { class: 'fc-dot', cx: x(i), cy: y(series[i].likely), r: 4.5 }));
+    axis.append(s('text', { x: x(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle' }, k.label));
+  }
+  const hit = s('rect', { x: m.left, y: m.top, width: iw, height: ih, fill: 'transparent' });
+  const tip = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.round((((ev.clientX - r.left) / r.width) * W - m.left) / iw * (series.length - 1));
+    const p = series[Math.min(Math.max(i, 0), series.length - 1)];
+    showTip(ev, p.date.split('-').reverse().join('/'), [['var(--accent)', 'Saldo previsto', brl(p.likely)], ['var(--muted-mark)', 'Só o cadastrado', brl(p.known)]]);
+  };
+  hit.addEventListener('mousemove', tip);
+  hit.addEventListener('click', tip);
+  hit.addEventListener('mouseleave', hideTip);
+  svg.append(axis, hit);
+  return h('div', { class: 'chart' }, svg);
 }
 
 const FALLBACK = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
