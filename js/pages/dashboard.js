@@ -29,7 +29,7 @@ export function miniCalendar(data, month, { onPick, selected = null } = {}) {
   return grid;
 }
 
-const PALETTE = ['#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834'];
+const PALETTE = ['#5b8def', '#9a7bea', '#3fb6c6', '#d9a441'];   // sem verde nem coral: esses já significam entrou e saiu
 let range = 1;   // horizonte escolhido no saldo previsto (0 = 15 dias, 1 = 1 mês, 2 = 3 meses)
 
 /** Valor com os centavos menores: o olho lê primeiro o que importa. */
@@ -108,7 +108,7 @@ function paceCard(today) {
     before ? h('p', { class: 'hm-sub' }, h('span', { class: `hm-delta ${diff > 0 ? 'up' : 'down'}` }, icon(diff > 0 ? 'up_trend' : 'down_trend', 14), brl(Math.abs(diff))), `${diff > 0 ? 'a mais' : 'a menos'} que em ${name} até o mesmo dia`)
       : h('p', { class: 'hm-sub' }, 'Sem mês anterior para comparar'),
     cur.length ? sparkArea({
-      width: isMobile() ? 340 : 640, height: isMobile() ? 130 : 170, slots: 31, label: 'Gasto acumulado no mês comparado com o mês anterior',
+      width: isMobile() ? 340 : 640, height: isMobile() ? 130 : 170, slots: 31, cls: 'spend', label: 'Gasto acumulado no mês comparado com o mês anterior',
       lines: [...(before ? [{ values: old, cls: 'prev' }] : []), { values: cur, area: true }], labels: ['1', '10', '20', '31'], marks: [{ i: cur.length - 1, v: total, on: true }],
       tip: (i) => ({ title: `Até o dia ${i + 1}`, lines: [...(cur[i] !== undefined ? [`${monthLabel(month, true)}: ${brl(cur[i])}`] : []), ...(old[i] !== undefined && before ? [`${name}: ${brl(old[i])}`] : [])] }),
     }) : null,

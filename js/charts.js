@@ -100,7 +100,7 @@ let gradId = 0;
  * Linha com área em degradê, sem grade: o gráfico mostra a forma, os números ficam no texto.
  * lines: [{ values, cls, area }]; labels: textos da base; tip(i) -> { title, lines }. Tamanho em px reais do espaço.
  */
-export function sparkArea({ width, height, lines, labels = [], marks = [], tip = null, slots = null, label = '' }) {
+export function sparkArea({ width, height, lines, labels = [], marks = [], tip = null, slots = null, label = '', cls = '' }) {
   const pad = { t: 10, r: 8, b: labels.length ? 24 : 6, l: 8 };
   const n = slots ?? Math.max(...lines.map((l) => l.values.length));
   const all = lines.flatMap((l) => l.values);
@@ -110,7 +110,7 @@ export function sparkArea({ width, height, lines, labels = [], marks = [], tip =
   const ih = height - pad.t - pad.b;
   const x = (i) => pad.l + (i / Math.max(n - 1, 1)) * iw;
   const y = (v) => pad.t + ih - ((v - min) / (max - min)) * ih;
-  const svg = s('svg', { viewBox: `0 0 ${width} ${height}`, class: 'spark', role: 'img', 'aria-label': label });
+  const svg = s('svg', { viewBox: `0 0 ${width} ${height}`, class: `spark ${cls}`, role: 'img', 'aria-label': label });
   svg.append(s('line', { class: 'spark-zero', x1: pad.l, x2: width - pad.r, y1: y(0), y2: y(0) }));
   for (const l of lines) {
     if (!l.values.length) continue;

@@ -25,14 +25,14 @@ import { openVoiceDialog } from './pages/voice.js';
 
 // ---------------------------------------------------------------- tema claro/escuro
 function applyTheme(t) {
-  if (t) document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
+  // O escuro é o padrão do app; o claro só entra quando a pessoa escolhe.
+  document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f3f5f9' : '#090c12');
 }
 try {
-  applyTheme(localStorage.getItem('theme'));
+  applyTheme(localStorage.getItem('tema'));
 } catch { /* ignore */ }
-const isDark = () => document.documentElement.dataset.theme === 'dark'
-  || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+const isDark = () => document.documentElement.dataset.theme === 'dark';
 
 // ---------------------------------------------------------------- rotas
 // [rota, rótulo, ícone, módulo de permissão (null = sempre), grupo]
@@ -98,7 +98,7 @@ function buildShell() {
       const next = isDark() ? 'light' : 'dark';
       applyTheme(next);
       try {
-        localStorage.setItem('theme', next);
+        localStorage.setItem('tema', next);
       } catch { /* ignore */ }
       paintTheme();
     },
@@ -191,7 +191,7 @@ function openMoreSheet(route) {
             const next = isDark() ? 'light' : 'dark';
             applyTheme(next);
             try {
-              localStorage.setItem('theme', next);
+              localStorage.setItem('tema', next);
             } catch { /* ignore */ }
             paintTheme();
             d.close();
