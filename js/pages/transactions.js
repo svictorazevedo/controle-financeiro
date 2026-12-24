@@ -1,6 +1,6 @@
 // Lançamentos: lista com filtros por tipo, período, conta, categoria e busca.
 import { state, page, card, canEdit, categoryChip, categoryLabel, categoryColor, accountName, residentName, emptyState, routeParams, select, field, input, accountOptions, categorySelect } from '../ctx.js';
-import { movements, sumBy, localToday, addMonths, dateFor, addDays, topCategory } from '../finance.js';
+import { movements, sumBy, isTransfer, localToday, addMonths, dateFor, addDays, topCategory } from '../finance.js';
 import { h, brl, dateBr, menuButton, segmented, monthLabel, download, isMobile, actionSheet, dayLabel } from '../ui.js';
 import { icon } from '../icons.js';
 import { openTxDialog, deleteTx, viewAttachment, canChangeTx } from './tx.js';
@@ -30,7 +30,7 @@ export async function renderTransactions() {
   filters.from = from;
   filters.to = to;
 
-  const list = movements(d, from, to, { automatic: filters.auto }).filter((m) => {
+  const list = movements(d, from, to, { automatic: filters.auto, transfers: true }).filter((m) => {
     if (filters.type !== 'all' && m.type !== filters.type) return false;
     if (filters.account && (m.accountId ?? '') !== (filters.account === 'none' ? '' : filters.account)) return false;
     if (filters.category) {
@@ -40,7 +40,9 @@ export async function renderTransactions() {
     if (filters.q && !m.description.toLowerCase().includes(filters.q.toLowerCase())) return false;
     return true;
   }).reverse();
-  const tot = sumBy(list);
+  // Numa conta só, a transferência conta (o dinheiro entrou/saiu dela); no geral, não é gasto nem renda.
+  const counted = (l) => (filters.account ? l : l.filter((m) => !isTransfer(m)));
+  const tot = sumBy(counted(list));
 
   const rerun = () => renderTransactions();
   const typeSeg = segmented('ftype', [
@@ -143,6 +145,7 @@ export async function renderTransactions() {
         h('td', {}, h('div', { class: 'desc-cell' },
           h('span', { class: `mv-ico sm ${isIn ? 'in' : 'out'}` }, icon(isIn ? 'arrow_in' : 'arrow_out', 14)),
           h('span', {}, m.description),
+          isTransfer(m) ? h('span', { class: 'tag', title: 'Entre suas contas: não conta como gasto nem como entrada' }, 'transferência') : null,
           m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Fixos e recorrentes)' }, m.detail) : null,
           m.attachment ? h('button', { type: 'button', class: 'icon-btn sm', title: 'Ver comprovante', 'aria-label': 'Ver comprovante', onclick: () => viewAttachment(m.attachment) }, icon('clip', 15)) : null)),
         h('td', {}, categoryChip(m.categoryId)),
@@ -192,7 +195,7 @@ export async function renderTransactions() {
       groups.get(m.date).push(m);
     }
     return h('div', { class: 'day-groups' }, ...[...groups].map(([date, items]) => {
-      const t = sumBy(items);
+      const t = sumBy(counted(items));
       return h('section', { class: 'day-group' },
         h('header', { class: 'day-head' }, h('span', {}, dayLabel(date)),
           h('span', { class: `num ${t.balance < 0 ? 'neg' : 'pos'}` }, `${t.balance < 0 ? '−' : '+'} ${brl(Math.abs(t.balance))}`)),
@@ -203,6 +206,7 @@ export async function renderTransactions() {
             h('span', { class: 'mv-ico', style: { '--c': categoryColor(m.categoryId) } }, icon(isIn ? 'arrow_in' : 'arrow_out', 16)),
             h('span', { class: 'mv-main' },
               h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, m.description),
+                isTransfer(m) ? h('span', { class: 'tag' }, 'transferência') : null,
                 m.source === 'auto' ? h('span', { class: 'tag', title: 'Lançado automaticamente (Fixos e recorrentes)' }, m.detail || 'automático') : null,
                 m.attachment ? h('span', { class: 'clip', title: 'Tem comprovante' }, icon('clip', 14)) : null),
               h('span', { class: 'mv-meta' }, categoryLabel(m.categoryId), ' · ', accountName(m.accountId))),

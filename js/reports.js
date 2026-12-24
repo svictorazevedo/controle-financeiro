@@ -104,7 +104,7 @@ export function buildReport(id, data, p) {
       if (!account) return { title: 'Extrato por conta', subtitle: 'Nenhuma conta cadastrada', columns: [], rows: [], footer: null };
       const before = accountBalances(data, addDays(p.from, -1)).accounts.find((r) => r.id === account.id)?.balance ?? Number(account.opening_cents);
       let bal = before;
-      const mvs = movements(data, p.from, p.to).filter((m) => m.accountId === account.id);
+      const mvs = movements(data, p.from, p.to, { transfers: true }).filter((m) => m.accountId === account.id);
       const rows = [{ date: p.from, description: 'Saldo anterior', category: '', amount: null, balance: before, muted: true }];
       for (const m of mvs) {
         bal += signed(m);

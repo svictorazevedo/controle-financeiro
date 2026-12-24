@@ -93,7 +93,7 @@ export function openImportDialog({ accountId = null } = {}) {
     const dates = parsed.items.map((x) => x.date).sort();
     const from = addDays(dates[0], -6);
     const to = addDays(dates[dates.length - 1], 6);
-    const existing = movements(d, from, to);
+    const existing = movements(d, from, to, { transfers: true });
     const matches = reconcile(parsed.items, existing, accountId);
     const suggest = buildSuggester(d.transactions, d.categories);
     rows = parsed.items.map((it, i) => {

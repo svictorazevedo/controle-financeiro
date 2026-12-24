@@ -4,7 +4,7 @@ import { sb, q } from '../api.js';
 import { state, field, input, select, moneyInput, categorySelect, accountOptions, residentsOptions, myResidentId, houseRow, run, reload, isAdmin, canEdit } from '../ctx.js';
 import { h, openDialog, segmented, parseMoney, centsToInput, toast, confirmDialog, dateBr, brl } from '../ui.js';
 import { icon } from '../icons.js';
-import { localToday, addDays } from '../finance.js';
+import { localToday, addDays, isTransfer } from '../finance.js';
 import { paymentPicker, askPayment, methodKey } from '../payment.js';
 
 const MAX_FILE = 5 * 1024 * 1024;
@@ -159,7 +159,7 @@ export function openTxDialog(src = null, defaults = {}) {
     const row = {
       type, description: f.description.value.trim(), amount_cents: amount, date: f.date.value,
       category_id: cat.value || null, account_id: f.account.value || null, resident_id: f.resident.value || null,
-      payment_method: null, installments: null,
+      payment_method: type === 'income' && base?.type === 'income' && isTransfer(base) ? 'transfer' : null, installments: null,
     };
     if (type === 'expense') {
       // Saída nova sem forma de pagamento: pergunta antes de salvar.
@@ -204,6 +204,40 @@ export function openTxDialog(src = null, defaults = {}) {
       d.close();
       await reload();
     }
+  });
+}
+
+/** Transferência entre contas próprias: grava a saída de uma e a entrada na outra (fora dos totais). */
+export function openTransferDialog() {
+  const live = state.d.accounts.filter((a) => !a.archived);
+  const opts = live.map((a) => ({ value: a.id, label: a.name }));
+  const f = {
+    amount: moneyInput('amount', { required: true }),
+    date: input('date', { type: 'date', required: true, value: localToday() }),
+    from: select('from', opts, live.find((a) => a.kind !== 'credit')?.id ?? live[0]?.id ?? ''),
+    to: select('to', opts, live.filter((a) => a.kind !== 'credit')[1]?.id ?? live[1]?.id ?? ''),
+  };
+  const save = h('button', { class: 'btn', type: 'submit' }, icon('check', 18), h('span', {}, 'Transferir'));
+  const form = h('form', { class: 'form-grid' },
+    field('Valor', f.amount, { cls: 'big-money' }), field('Data', f.date),
+    field('De', f.from), field('Para', f.to),
+    h('p', { class: 'hint span-2' }, 'Muda o saldo das duas contas, mas não conta como gasto nem como entrada. Para um cartão, abate a fatura.'),
+    h('div', { class: 'dialog-actions span-2' }, save));
+  const d = openDialog({ title: 'Transferir entre contas', body: form });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const amount = parseMoney(f.amount.querySelector('input').value);
+    if (!amount) return toast('Informe um valor válido, ex.: 125,90', true);
+    if (f.from.value === f.to.value) return toast('Escolha duas contas diferentes.', true);
+    const name = (id) => live.find((a) => a.id === id)?.name ?? '';
+    const row = { amount_cents: amount, date: f.date.value, category_id: null, resident_id: myResidentId() || null, payment_method: 'transfer', installments: null };
+    const ok = await run(save, () => q(sb.from('transactions').insert([
+      houseRow({ ...row, type: 'expense', account_id: f.from.value, description: `Transferência para ${name(f.to.value)}` }),
+      houseRow({ ...row, type: 'income', account_id: f.to.value, description: `Transferência de ${name(f.from.value)}` }),
+    ])), `Transferência de ${brl(amount)} lançada.`);
+    if (!ok) return;
+    d.close();
+    await reload();
   });
 }
 

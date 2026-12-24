@@ -6,6 +6,7 @@ import { accountBalances, localToday, dateFor, movements, sumBy, isCard, cardInv
 import { h, toast, brl, openDialog, confirmDialog, parseMoney, centsToInput, menuButton, monthLabel, dateBr, dateShort } from '../ui.js';
 import { icon, ACCOUNT_ICONS } from '../icons.js';
 import { openImportDialog } from './import.js';
+import { openTransferDialog } from './tx.js';
 
 export const ACCOUNT_KINDS = [
   { value: 'checking', label: 'Conta corrente' }, { value: 'savings', label: 'Poupança' }, { value: 'wallet', label: 'Carteira (dinheiro)' },
@@ -124,7 +125,7 @@ export async function renderAccounts() {
   const now = accountBalances(d, today);
   const end = accountBalances(d, dateFor(state.month, 31));
   const edit = canEdit('contas');
-  const monthFlows = (id) => sumBy(movements(d, `${state.month}-01`, dateFor(state.month, 31)).filter((m) => (m.accountId ?? null) === id));
+  const monthFlows = (id) => sumBy(movements(d, `${state.month}-01`, dateFor(state.month, 31), { transfers: true }).filter((m) => (m.accountId ?? null) === id));
 
   const cards = now.accounts.map((r) => {
     const a = r.account;
@@ -162,6 +163,7 @@ export async function renderAccounts() {
   page('Contas', {
     subtitle: 'Saldos calculados a partir do saldo inicial e de todos os lançamentos',
     actions: [
+      canEdit('lancamentos') && d.accounts.filter((a) => !a.archived).length > 1 ? h('button', { type: 'button', class: 'btn ghost', onclick: () => openTransferDialog() }, icon('repeat', 18), h('span', {}, 'Transferir')) : null,
       edit ? h('button', { type: 'button', class: 'btn ghost', onclick: () => accountDialog(null, 'credit') }, icon('card', 18), h('span', {}, 'Novo cartão')) : null,
       edit ? h('button', { type: 'button', class: 'btn', onclick: () => accountDialog() }, icon('plus', 18), h('span', {}, 'Nova conta')) : null,
     ],

@@ -83,7 +83,7 @@ export function incomeBase(data, month) {
     if (rid) byResident.set(rid, (byResident.get(rid) ?? 0) + v);
   };
   for (const i of data.incomes) if (incomeActive(i, month)) add(i.resident_id, Number(i.amount_cents));
-  for (const t of txByMonth(data).get(month) ?? []) if (t.type === 'income') add(t.resident_id, Number(t.amount_cents));
+  for (const t of txByMonth(data).get(month) ?? []) if (t.type === 'income' && !isTransfer(t)) add(t.resident_id, Number(t.amount_cents));
   return { byResident, total };
 }
 
@@ -123,13 +123,22 @@ export function automaticFor(data, month) {
   return out;
 }
 
-/** Todos os movimentos (lançados + automáticos) entre duas datas, inclusive, em ordem de data. */
-export function movements(data, from, to, { automatic = true } = {}) {
+/**
+ * Transferência entre contas próprias (payment_method = 'transfer'): uma saída numa conta e uma entrada na outra.
+ * Mexe no saldo de cada conta, mas não é gasto nem renda: fica fora de todos os totais.
+ */
+export const isTransfer = (x) => (x.paymentMethod ?? x.payment_method) === 'transfer';
+
+/**
+ * Todos os movimentos (lançados + automáticos) entre duas datas, inclusive, em ordem de data.
+ * Transferências só vêm com { transfers: true } (saldos, extrato, faturas e lista de lançamentos).
+ */
+export function movements(data, from, to, { automatic = true, transfers = false } = {}) {
   const out = [];
   const idx = txByMonth(data);
   for (let i = monthIndex(from.slice(0, 7)); i <= monthIndex(to.slice(0, 7)); i++) {
     const m = indexToMonth(i);
-    for (const t of idx.get(m) ?? []) if (t.date >= from && t.date <= to) out.push(txMovement(t));
+    for (const t of idx.get(m) ?? []) if (t.date >= from && t.date <= to && (transfers || !isTransfer(t))) out.push(txMovement(t));
     if (automatic) for (const a of automaticFor(data, m)) if (a.date >= from && a.date <= to) out.push(a);
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -246,7 +255,7 @@ export function accountBalances(data, date) {
   const none = { account: null, id: null, balance: 0, income: 0, expense: 0 };
   const from = firstMonth(data);
   if (from && from <= date.slice(0, 7)) {
-    for (const mv of movements(data, `${from}-01`, date)) {
+    for (const mv of movements(data, `${from}-01`, date, { transfers: true })) {
       const row = rows.get(mv.accountId) ?? none;
       row.balance += signed(mv);
       if (mv.type === 'income') row.income += mv.amount;
@@ -321,7 +330,7 @@ export function cardInvoices(data, card) {
   const byKey = new Map();
   const from = firstMonth(data);
   if (from && isCard(card)) {
-    for (const mv of movements(data, `${from}-01`, dateFor(lastDataMonth(data), 31))) {
+    for (const mv of movements(data, `${from}-01`, dateFor(lastDataMonth(data), 31), { transfers: true })) {
       if (mv.accountId !== card.id) continue;
       const n = mv.type === 'expense' ? Math.min(Math.max(Number(mv.installments) || 1, 1), 48) : 1;
       splitInstallments(mv.amount, n).forEach((part, k) => {
@@ -395,6 +404,10 @@ export function cashEvents(data, from, to) {
   for (const mv of movements(data, from, to)) {
     if (cards.has(mv.accountId)) continue;
     out.push({ ...mv, via: viaOf(mv, data) });
+  }
+  // Fatura paga adiantada (transferência para o cartão): o dinheiro saiu neste dia; a fatura já vem abatida.
+  for (const mv of movements(data, from, to, { transfers: true })) {
+    if (isTransfer(mv) && mv.type === 'income' && cards.has(mv.accountId)) out.push({ ...mv, type: 'expense', via: 'card' });
   }
   for (const card of cards.values()) {
     for (const inv of cardInvoices(data, card)) {
