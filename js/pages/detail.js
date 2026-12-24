@@ -1,7 +1,7 @@
 // Detalhamento do Painel (#/detalhe?v=...): saldo, gastos, receitas, a pagar, projeção e a confirmar.
 import { state, page, card, accountName, routeParams } from '../ctx.js';
-import { realPosition, expectedPosition, balanceForecast, monthlyForecast, localToday, sameDayIn, topCategory } from '../finance.js';
-import { progress } from '../charts.js';
+import { realPosition, expectedPosition, balanceForecast, monthlyForecast, localToday, sameDayIn, topCategory, addMonths } from '../finance.js';
+import { progress, trendChart } from '../charts.js';
 import { h, brl, dateShort, dayLabel, monthLabel, pctText } from '../ui.js';
 import { icon, ACCOUNT_ICONS } from '../icons.js';
 import { openTxDialog, canChangeTx } from './tx.js';
@@ -55,6 +55,11 @@ function flowView(type) {
       events.length ? h('ul', { class: 'budget-list' }, ...byCategory(events).map((c) => h('li', {},
         h('div', { class: 'bl-top' }, h('span', {}, c.category), h('span', { class: 'num' }, `${brl(c.amount)} · ${pctText(c.amount / total)}`)), progress(c.amount / total, 'ok', c.color)))) : none('Nada neste mês.')),
     out ? cycleCard() : null,
+    card('Recebido x pago', { sub: 'Últimos 6 meses' }, trendChart(Array.from({ length: 6 }, (_, k) => {
+      const month = addMonths(state.month, k - 5);
+      const r = realPosition(state.d, month, localToday());
+      return { month, income: r.income, expenses: r.spent };
+    }), { current: state.month })),
     events.length ? card('Dia a dia', { sub: `${events.length} lançamento(s). Toque para editar.` }, ...byDay(events)) : null,
   ];
 }

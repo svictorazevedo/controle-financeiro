@@ -542,6 +542,19 @@ export function balanceForecast(data, today, to) {
   return { start, pace, series, flow, lowest, at: (date) => series.find((p) => p.date === date) ?? null };
 }
 
+/**
+ * Gasto acumulado dia a dia no mês (o que saiu das contas), para comparar com o mês anterior.
+ * Mês corrente vai até hoje; meses fechados, até o último dia. Índice 0 = dia 1.
+ */
+export function spendingCurve(data, month, today) {
+  const { events } = realPosition(data, month, today);
+  const last = today.startsWith(month) ? Number(today.slice(8)) : month > today.slice(0, 7) ? 0 : daysInMonth(month);
+  const days = Array(last).fill(0);
+  for (const e of events) if (e.type === 'expense') days[Number(e.date.slice(8)) - 1] += e.amount;
+  let acc = 0;
+  return days.map((v) => (acc += v));
+}
+
 /** Gastos e entradas projetados para os próximos n meses inteiros. */
 export function monthlyForecast(data, today, n = 6) {
   const first = addMonths(today.slice(0, 7), 1);

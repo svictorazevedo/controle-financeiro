@@ -7,7 +7,7 @@ document.addEventListener('pointerdown', (e) => {
 }, { passive: true });
 addEventListener('scroll', () => hideTip(), { passive: true });
 
-export function showTip(ev, title, lines) {
+function showTip(ev, title, lines) {
   const tip = $('#tooltip');
   while (tip.firstChild) tip.removeChild(tip.firstChild);
   tip.append(h('b', {}, title), ...lines.map((l) => (Array.isArray(l)
@@ -95,47 +95,49 @@ export function trendChart(trend, { height = 240, current = null } = {}) {
   return h('div', { class: 'chart' }, legend, svg, table);
 }
 
-/** Linha do saldo previsto (área) + linha tracejada só com o que está cadastrado. marks: [{ date, label }] */
-export function forecastChart(series, { marks = [] } = {}) {
-  const small = isMobile();
-  const W = small ? 360 : 720;
-  const H = small ? 200 : 230;
-  const m = { top: 14, right: 14, bottom: 28, left: small ? 66 : 70 };
-  const iw = W - m.left - m.right;
-  const ih = H - m.top - m.bottom;
-  const all = series.flatMap((p) => [p.known, p.likely]);
-  const low = Math.min(0, ...all);
-  const max = niceMax(Math.max(...all));
-  const min = low < 0 ? -niceMax(-low) : 0;
-  const x = (i) => m.left + (i / Math.max(series.length - 1, 1)) * iw;
-  const y = (v) => m.top + ih - ((v - min) / (max - min)) * ih;
-  const path = (key) => series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join('');
-  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Saldo previsto dia a dia' });
-  const axis = s('g', { class: 'axis' });
-  for (const v of [...new Set([min, 0, max / 2, max])]) {
-    svg.append(s('line', { class: v === 0 ? 'baseline' : 'gridline', x1: m.left, x2: W - m.right, y1: y(v), y2: y(v) }));
-    axis.append(s('text', { x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end' }, brlCompact(v)));
+let gradId = 0;
+/**
+ * Linha com área em degradê, sem grade: o gráfico mostra a forma, os números ficam no texto.
+ * lines: [{ values, cls, area }]; labels: textos da base; tip(i) -> { title, lines }. Tamanho em px reais do espaço.
+ */
+export function sparkArea({ width, height, lines, labels = [], marks = [], tip = null, slots = null, label = '' }) {
+  const pad = { t: 10, r: 8, b: labels.length ? 24 : 6, l: 8 };
+  const n = slots ?? Math.max(...lines.map((l) => l.values.length));
+  const all = lines.flatMap((l) => l.values);
+  const min = Math.min(0, ...all);
+  const max = Math.max(...all, min + 1);
+  const iw = width - pad.l - pad.r;
+  const ih = height - pad.t - pad.b;
+  const x = (i) => pad.l + (i / Math.max(n - 1, 1)) * iw;
+  const y = (v) => pad.t + ih - ((v - min) / (max - min)) * ih;
+  const svg = s('svg', { viewBox: `0 0 ${width} ${height}`, class: 'spark', role: 'img', 'aria-label': label });
+  svg.append(s('line', { class: 'spark-zero', x1: pad.l, x2: width - pad.r, y1: y(0), y2: y(0) }));
+  for (const l of lines) {
+    if (!l.values.length) continue;
+    const d = l.values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    if (l.area) {
+      const id = `sg${++gradId}`;
+      svg.append(s('defs', {}, s('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: '0', class: 'spark-g0' }), s('stop', { offset: '1', class: 'spark-g1' }))),
+        s('path', { d: `${d}L${x(l.values.length - 1)},${y(0)}L${x(0)},${y(0)}Z`, fill: `url(#${id})` }));
+    }
+    svg.append(s('path', { d, class: `spark-line ${l.cls ?? ''}` }));
   }
-  svg.append(s('path', { class: 'fc-area', d: `${path('likely')}L${x(series.length - 1)},${y(0)}L${x(0)},${y(0)}Z` }),
-    s('path', { class: 'fc-known', d: path('known') }), s('path', { class: 'fc-line', d: path('likely') }));
-  for (const k of marks) {
-    const i = series.findIndex((p) => p.date === k.date);
-    if (i < 0) continue;
-    svg.append(s('circle', { class: 'fc-dot', cx: x(i), cy: y(series[i].likely), r: 4.5 }));
-    axis.append(s('text', { x: x(i), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle' }, k.label));
+  for (const k of marks) svg.append(s('circle', { cx: x(k.i), cy: y(k.v), r: k.on ? 5.5 : 3.5, class: `spark-dot${k.on ? ' on' : ''}` }));
+  labels.forEach((t, i) => svg.append(s('text', {
+    x: labels.length === 1 ? pad.l : pad.l + (i / (labels.length - 1)) * iw, y: height - 6, class: 'spark-text', 'text-anchor': i === 0 ? 'start' : i === labels.length - 1 ? 'end' : 'middle',
+  }, t)));
+  if (tip) {
+    const move = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const i = Math.min(Math.max(Math.round((((ev.clientX - r.left) / r.width) * width - pad.l) / iw * (n - 1)), 0), n - 1);
+      const t = tip(i);
+      if (t) showTip(ev, t.title, t.lines);
+    };
+    svg.addEventListener('mousemove', move);
+    svg.addEventListener('click', move);
+    svg.addEventListener('mouseleave', hideTip);
   }
-  const hit = s('rect', { x: m.left, y: m.top, width: iw, height: ih, fill: 'transparent' });
-  const tip = (ev) => {
-    const r = svg.getBoundingClientRect();
-    const i = Math.round((((ev.clientX - r.left) / r.width) * W - m.left) / iw * (series.length - 1));
-    const p = series[Math.min(Math.max(i, 0), series.length - 1)];
-    showTip(ev, p.date.split('-').reverse().join('/'), [['var(--accent)', 'Saldo previsto', brl(p.likely)], ['var(--muted-mark)', 'Só o cadastrado', brl(p.known)]]);
-  };
-  hit.addEventListener('mousemove', tip);
-  hit.addEventListener('click', tip);
-  hit.addEventListener('mouseleave', hideTip);
-  svg.append(axis, hit);
-  return h('div', { class: 'chart' }, svg);
+  return svg;
 }
 
 const FALLBACK = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
