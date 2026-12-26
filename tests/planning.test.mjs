@@ -1,7 +1,7 @@
 // v3.8: planejamento por prioridades.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planYear, itemYear, itemInMonth, itemDone, fitStatus } from '../js/planning.js';
+import { planYear, itemYear, itemInMonth, activeInMonth, itemDone, fitStatus } from '../js/planning.js';
 
 const it = (name, kind, amount_cents, start_month, end_month, tap_id = 'a', extra = {}) => ({ name, kind, amount_cents, start_month, end_month, tap_id, year: 2027, status: 'pending', paid_cents: null, ...extra });
 
@@ -14,6 +14,13 @@ test('peso de cada gasto no mês e no ano', () => {
   assert.deepEqual([itemInMonth(acordo, 5), itemInMonth(acordo, 6), itemInMonth(iptu, 9), itemInMonth(iptu, 8), itemInMonth(semMes, 1)], [80, 0, 1000, 0, 0]);
   assert.equal(itemDone({ ...iptu, status: 'paid', paid_cents: 900 }), 1000);
   assert.equal(itemDone({ ...iptu, status: 'partial', paid_cents: 300 }), 300);
+});
+
+test('filtro por mês: a lista do mês soma o planejado do mês e inclui o que está sem valor', () => {
+  const items = [it('Luz', 'fixed', 100, 1, 12), it('Acordo', 'debt', 80, 1, 2), it('Escola', 'variable', 70, 3, 12), it('TV', 'once', 500, 2, null), it('IPVA', 'yearly', null, 2, null), it('Box', 'once', 300, null, null)];
+  const feb = items.filter((i) => activeInMonth(i, 2));
+  assert.deepEqual(feb.map((i) => i.name), ['Luz', 'Acordo', 'TV', 'IPVA']);
+  assert.equal(feb.reduce((s, i) => s + itemInMonth(i, 2), 0), planYear({ taps: [], items, incomes: [] }, 2027).months[1].planned);
 });
 
 test('cabe, no limite e passou', () => {

@@ -1279,7 +1279,11 @@ td.actions { width: 1%; white-space: nowrap; text-align: right; }
 .pl-facts strong { font-size: 1rem; }
 .hm .hm-card.w12 { grid-column: 1 / -1; }
 .hm-side .status { align-self: flex-start; margin-top: .7rem; }
-.pl-filter { max-width: 260px; }
+.pl-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; max-width: 520px; }
+.pl-month h2 { margin: 0; }
+.pl-month p { margin: .2rem 0 0; }
+.pl-facts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pl-see { margin-top: 1rem; width: 100%; justify-content: center; }
 .pl-tap { display: flex; flex-direction: column; gap: .5rem; }
 .pl-tap h2::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: .55rem; border-radius: 4px; background: var(--c); }
 .pl-tap .card-head { margin: 0; }

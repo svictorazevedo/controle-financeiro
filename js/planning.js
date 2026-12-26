@@ -8,12 +8,10 @@ export const KINDS = [
 export const isMonthly = (kind) => kind !== 'once' && kind !== 'yearly';
 export const kindLabel = (k) => KINDS.find((x) => x.value === k)?.label ?? k;
 
+/** O gasto acontece nesse mês (1 a 12)? Vale também para gasto ainda sem valor. */
+export const activeInMonth = (it, m) => (isMonthly(it.kind) ? m >= it.start_month && m <= it.end_month : it.start_month === m);
 /** Quanto o gasto pesa num mês (1 a 12). */
-export function itemInMonth(it, m) {
-  const v = Number(it.amount_cents ?? 0);
-  if (isMonthly(it.kind)) return m >= it.start_month && m <= it.end_month ? v : 0;
-  return it.start_month === m ? v : 0;
-}
+export const itemInMonth = (it, m) => (activeInMonth(it, m) ? Number(it.amount_cents ?? 0) : 0);
 export const itemYear = (it) => Number(it.amount_cents ?? 0) * (isMonthly(it.kind) ? it.end_month - it.start_month + 1 : 1);
 /** Quanto do planejado já foi concluído (pago = o planejado inteiro; parcial = o que pagou, até o planejado). */
 export const itemDone = (it) => (it.status === 'paid' ? itemYear(it) : it.status === 'partial' ? Math.min(Number(it.paid_cents ?? 0), itemYear(it)) : 0);

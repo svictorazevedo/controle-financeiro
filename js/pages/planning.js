@@ -2,7 +2,7 @@
 // Só plano: nada daqui mexe em saldo, lançamento, orçamento ou relatório.
 import { sb, q } from '../api.js';
 import { state, page, card, canEdit, field, input, select, moneyInput, colorPicker, houseRow, run, reload, routeParams, emptyState } from '../ctx.js';
-import { KINDS, kindLabel, isMonthly, planYear, itemYear } from '../planning.js';
+import { KINDS, kindLabel, isMonthly, planYear, itemYear, itemInMonth, activeInMonth } from '../planning.js';
 import { h, brl, openDialog, confirmDialog, parseMoney, centsToInput, toast, pctText, menuButton } from '../ui.js';
 import { localToday } from '../finance.js';
 import { icon } from '../icons.js';
@@ -16,7 +16,10 @@ const STATUS = {
 };
 const PAID = { pending: 'Pendente', partial: 'Pago em parte', paid: 'Pago' };
 const VIEWS = [['resumo', 'Resumo'], ['prioridades', 'Prioridades e despesas'], ['receitas', 'Receitas']];
-const ui = { year: null, month: null, kind: '' };   // escolhas guardadas enquanto o app está aberto
+// Escolhas guardadas enquanto o app está aberto. month = mês do resumo; fmonth = filtro da lista de despesas (null = ano todo).
+const ui = { year: null, month: null, kind: '', fmonth: null };
+/** Link do resumo para a lista de despesas, já no mês certo (null = ano todo). */
+const toList = (month) => ({ href: '#/planejamento?v=prioridades', onclick: () => { ui.fmonth = month; ui.kind = ''; } });
 
 const plan = () => state.d.plan;
 const statusTag = (s) => h('span', { class: `status ${STATUS[s][2]}` }, icon(STATUS[s][1], 14), STATUS[s][0]);
@@ -62,7 +65,7 @@ function itemDialog(it = null, tapId = null) {
     amount: moneyInput('amount', { value: it?.amount_cents ? centsToInput(Number(it.amount_cents)) : '' }),
     start: select('start', monthOpts(), String(it?.start_month ?? 1)),
     end: select('end', monthOpts(), String(it?.end_month ?? 12)),
-    month: select('month', monthOpts('Ainda não sei'), it && !isMonthly(it.kind) ? String(it.start_month ?? '') : ''),
+    month: select('month', monthOpts('Ainda não sei'), it && !isMonthly(it.kind) ? String(it.start_month ?? '') : it ? '' : String(ui.fmonth ?? '')),
     note: input('note', { maxlength: 300, value: it?.note ?? '', placeholder: 'Por que está nesta prioridade?' }),
     status: select('status', Object.entries(PAID).map(([value, label]) => ({ value, label })), it?.status ?? 'pending'),
     paid: moneyInput('paid', { value: it?.paid_cents != null ? centsToInput(Number(it.paid_cents)) : '' }),
@@ -143,7 +146,7 @@ function yearBars(p) {
 function yearCard(p) {
   const over = p.months.filter((x) => x.status === 'over').length;
   const fact = (label, value, cls = '') => h('div', {}, h('span', {}, label), h('strong', { class: `num ${cls}` }, value));
-  return h('section', { class: 'hm-hero' }, h('header', {}, h('h2', {}, `Planejado para gastar em ${p.year}`), h('a', { href: '#/planejamento?v=prioridades' }, `${p.items.length} despesas`, icon('right', 16))),
+  return h('section', { class: 'hm-hero' }, h('header', {}, h('h2', {}, `Planejado para gastar em ${p.year}`), h('a', toList(null), `${p.items.length} despesas`, icon('right', 16))),
     h('div', { class: 'hm-balance' }, amount(p.total)),
     h('div', { class: 'pl-facts' }, fact('Deve entrar', brl(p.income)), fact(p.left < 0 ? 'Falta no ano' : 'Sobra no ano', brl(Math.abs(p.left)), p.left < 0 ? 'neg' : 'pos'),
       fact('Não cabem', over === 1 ? '1 mês' : `${over} meses`, over ? 'neg' : '')),
@@ -157,23 +160,26 @@ function monthResult(p, m, name) {
   return block('', `${name[0].toUpperCase()}${name.slice(1)} de ${p.year}`, null,
     h('div', { class: 'hm-big' }, amount(m.left, m.left < 0 ? 'neg' : 'pos')),
     h('p', { class: 'hm-sub' }, m.status === 'empty' ? 'Nada planejado neste mês' : m.left < 0 ? 'O plano passa do que deve entrar' : `Usa ${pctText(m.planned / m.income)} do que deve entrar`), statusTag(m.status),
-    bar('Deve entrar', m.income, 'in'), bar('Planejado', m.planned, 'out'));
+    bar('Deve entrar', m.income, 'in'), bar('Planejado', m.planned, 'out'),
+    h('a', { class: 'btn ghost pl-see', ...toList(m.m) }, icon('list', 18), h('span', {}, `Ver despesas de ${name}`)));
 }
 
 function resumo(p) {
   const m = p.months[ui.month - 1];
   const name = MONTHS[m.m - 1];
-  const alert = (title, text) => h('a', { class: 'hm-alert', href: '#/planejamento?v=prioridades' }, icon('alert', 20), h('span', {}, h('strong', {}, title), text), icon('right', 16));
+  const alert = (title, text) => h('a', { class: 'hm-alert', ...toList(null) }, icon('alert', 20), h('span', {}, h('strong', {}, title), text), icon('right', 16));
   const taps = p.byTap.map((t) => ({ name: t.tap.name, color: t.tap.color ?? 'var(--muted-mark)', v: t.month(m.m) }));
   const share = (v) => (m.planned ? v / m.planned : 0);
   const kinds = [['Despesas fixas', m.byKind.fixed], ['Despesas variáveis', m.byKind.variable], ['Dívidas', m.byKind.debt], ['Compras únicas e anuais', m.byKind.once + m.byKind.yearly]];
+  const tapsBlock = block('w7', `Prioridades em ${name}`, '#/planejamento?v=prioridades',
+    h('div', { class: 'hm-split', 'aria-hidden': 'true' }, ...taps.filter((t) => t.v).map((t) => h('i', { style: { width: `${share(t.v) * 100}%`, background: t.color } }))),
+    h('ul', { class: 'hm-cats' }, ...taps.map((t) => h('li', {}, h('i', { style: { background: t.color } }), h('span', { class: 'ell' }, t.name), h('small', {}, pctText(share(t.v))), amount(t.v)))));
+  tapsBlock.querySelector('a')?.addEventListener('click', toList(m.m).onclick);
   return h('div', { class: 'hm' },
     yearCard(p),
     h('div', { class: 'hm-side' }, monthResult(p, m, name), p.undated.length || p.noValue.length ? h('div', { class: 'hm-alerts' },
       p.undated.length ? alert(`${p.undated.length} compras sem mês`, `${brl(p.undatedTotal)} fora dos meses`) : null, p.noValue.length ? alert(`${p.noValue.length} despesas sem valor`, p.noValue.map((i) => i.name).join(', ')) : null) : null),
-    block('w7', `Prioridades em ${name}`, '#/planejamento?v=prioridades',
-      h('div', { class: 'hm-split', 'aria-hidden': 'true' }, ...taps.filter((t) => t.v).map((t) => h('i', { style: { width: `${share(t.v) * 100}%`, background: t.color } }))),
-      h('ul', { class: 'hm-cats' }, ...taps.map((t) => h('li', {}, h('i', { style: { background: t.color } }), h('span', { class: 'ell' }, t.name), h('small', {}, pctText(share(t.v))), amount(t.v))))),
+    tapsBlock,
     block('w5', `Tipos de despesa em ${name}`, null, h('ul', { class: 'hm-cats' }, ...kinds.map(([label, v]) => h('li', {}, h('span', { class: 'ell' }, label), h('small', {}, pctText(share(v))), amount(v))))));
 }
 
@@ -182,7 +188,26 @@ function when(it) {
   return it.start_month === 1 && it.end_month === 12 ? 'o ano todo' : it.start_month === it.end_month ? MES[it.start_month - 1] : `${MES[it.start_month - 1]} a ${MES[it.end_month - 1]}`;
 }
 
+/** Cabeçalho da lista filtrada: total do mês (e do tipo escolhido), quanto entra e quanto sobra. */
+function monthSummary(p, month, items) {
+  const m = p.months[month - 1];
+  const name = MONTHS[month - 1];
+  const total = items.reduce((s, x) => s + itemInMonth(x, month), 0);
+  const fact = (label, value, cls = '') => h('div', {}, h('span', {}, label), h('strong', { class: `num ${cls}` }, value));
+  return h('section', { class: 'card pl-month' },
+    h('h2', {}, `${ui.kind ? `${kindLabel(ui.kind)} em` : 'Despesas previstas em'} ${name} de ${p.year}`),
+    h('div', { class: 'hm-big' }, amount(total)),
+    h('p', { class: 'muted small' }, `${items.length === 1 ? '1 despesa' : `${items.length} despesas`}${ui.kind ? ` · ${brl(m.planned)} no mês, somando todos os tipos` : ''}`),
+    h('div', { class: 'pl-facts two' }, fact('Deve entrar', brl(m.income)), fact(m.left < 0 ? 'Falta no mês' : 'Sobra no mês', brl(Math.abs(m.left)), m.left < 0 ? 'neg' : 'pos')),
+    p.undated.length ? h('p', { class: 'hint' }, `${p.undated.length === 1 ? '1 compra sem mês definido não aparece' : `${p.undated.length} compras sem mês definido não aparecem`} aqui. Veja em "O ano todo".`) : null);
+}
+
 function prioridades(p, edit) {
+  const month = ui.fmonth;
+  const monthSel = select('fmonth', monthOpts('O ano todo'), String(month ?? ''));
+  monthSel.addEventListener('change', () => { ui.fmonth = Number(monthSel.value) || null; renderPlanning(); });
+  const shown = (x) => (!ui.kind || x.kind === ui.kind) && (!month || activeInMonth(x, month));
+  const value = (x) => (month ? itemInMonth(x, month) : itemYear(x));
   const kindSel = select('fkind', [{ value: '', label: 'Todos os tipos' }, ...KINDS], ui.kind);
   kindSel.addEventListener('change', () => { ui.kind = kindSel.value; renderPlanning(); });
   if (!p.byTap.length) return card(null, {}, emptyState('layers', 'Nenhuma prioridade ainda', 'Crie um grupo para cada nível, do que não pode faltar até o supérfluo.', edit ? h('button', { class: 'btn', type: 'button', onclick: () => tapDialog() }, 'Nova prioridade') : null));
@@ -193,23 +218,29 @@ function prioridades(p, edit) {
       for (const [i, t] of order.entries()) if (t.position !== i) await q(sb.from('plan_taps').update({ position: i }).eq('id', t.id).select('id').single());
     }, 'Ordem alterada.')) await reload();
   };
-  return h('div', { class: 'grid pl-taps' }, h('div', { class: 'pl-filter' }, field('Mostrar', kindSel)), ...p.byTap.map((t, i) => {
-    const items = t.items.filter((x) => !ui.kind || x.kind === ui.kind).sort((a, b) => itemYear(b) - itemYear(a) || a.name.localeCompare(b.name, 'pt-BR'));
+  return h('div', { class: 'grid pl-taps' }, h('div', { class: 'pl-filter' }, field('Mês', monthSel), field('Tipo', kindSel)),
+  month ? monthSummary(p, month, p.items.filter(shown)) : null,
+  month && !p.items.some(shown) ? card(null, {}, emptyState('layers', `Nada previsto em ${MONTHS[month - 1]}`, 'Nenhuma despesa do plano cai neste mês com esse filtro.')) : null,
+  ...p.byTap.map((t, i) => {
+    const items = t.items.filter(shown).sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name, 'pt-BR'));
+    if (month && !items.length) return null;
+    const sum = items.reduce((s, x) => s + value(x), 0);
     const inUse = plan().items.some((x) => x.tap_id === t.tap.id);
     return h('section', { class: 'card pl-tap', style: { '--c': t.tap.color ?? 'var(--muted-mark)' } },
       h('header', { class: 'card-head' }, h('div', {}, h('h2', {}, t.tap.name), t.tap.hint ? h('p', { class: 'card-sub' }, t.tap.hint) : null),
         edit ? menuButton([
           { label: 'Nova despesa aqui', icon: 'plus', onclick: () => itemDialog(null, t.tap.id) }, { label: 'Editar prioridade', icon: 'pencil', onclick: () => tapDialog(t.tap) },
-          i ? { label: 'Subir', icon: 'arrow_out', onclick: () => swap(i, i - 1) } : null, i < p.byTap.length - 1 ? { label: 'Descer', icon: 'arrow_in', onclick: () => swap(i, i + 1) } : null,
+          i && !month ? { label: 'Subir', icon: 'arrow_out', onclick: () => swap(i, i - 1) } : null, i < p.byTap.length - 1 && !month ? { label: 'Descer', icon: 'arrow_in', onclick: () => swap(i, i + 1) } : null,
           { label: 'Excluir', icon: 'trash', danger: true, onclick: () => (inUse ? toast('Mova ou exclua as despesas desta prioridade antes.', true) : remove('plan_taps', t.tap.id, `Excluir a prioridade "${t.tap.name}"?`)) },
         ]) : null),
-      h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} despesa(s) · ${brl(t.done)} já pagas no plano`)),
-      progress(t.total ? t.done / t.total : 0, 'ok', t.tap.color),
-      h('details', { class: 'pos-more', open: !!ui.kind }, h('summary', {}, `Ver ${items.length} despesa(s)`),
+      month ? h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(sum)), h('span', { class: 'muted small' }, `em ${MONTHS[month - 1]} · ${pctText(p.months[month - 1].planned ? sum / p.months[month - 1].planned : 0)} do mês`))
+        : h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} despesa(s) · ${brl(t.done)} já pagas no plano`)),
+      month ? null : progress(t.total ? t.done / t.total : 0, 'ok', t.tap.color),
+      h('details', { class: 'pos-more', open: !!ui.kind || !!month }, h('summary', {}, month ? `${items.length} despesa(s) no mês` : `Ver ${items.length} despesa(s)`),
         h('ul', { class: 'mv-list' }, ...items.map((it) => {
-          const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, it.name), it.status === 'pending' ? null : h('span', { class: 'tag' }, PAID[it.status])),
-            h('span', { class: 'mv-meta' }, `${kindLabel(it.kind)} · ${when(it)}${isMonthly(it.kind) && it.amount_cents ? ` · ${brl(Number(it.amount_cents))} por mês` : ''}`)),
-          h('span', { class: 'mv-val num' }, it.amount_cents ? brl(itemYear(it)) : 'sem valor')];
+          const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, it.name), it.status === 'pending' || (month && it.status === 'partial' && isMonthly(it.kind)) ? null : h('span', { class: 'tag' }, PAID[it.status])),
+            h('span', { class: 'mv-meta' }, `${kindLabel(it.kind)} · ${when(it)}${!month && isMonthly(it.kind) && it.amount_cents ? ` · ${brl(Number(it.amount_cents))} por mês` : ''}`)),
+          h('span', { class: 'mv-val num' }, it.amount_cents ? brl(value(it)) : 'sem valor')];
           return edit ? h('li', { class: 'pl-item' }, h('button', { type: 'button', class: 'mv tap', title: it.note ?? 'Editar', onclick: () => itemDialog(it) }, ...inner),
             menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => itemDialog(it) }, { label: 'Excluir', icon: 'trash', danger: true, onclick: () => remove('plan_items', it.id, `Excluir "${it.name}" do plano?`) }]))
             : h('li', { class: 'mv' }, ...inner);
