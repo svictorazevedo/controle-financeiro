@@ -2,7 +2,7 @@
 // Segurança: todo conteúdo vindo do usuário entra na tela com textContent (nunca innerHTML),
 // e quem decide o que cada um pode ler/alterar é o RLS do banco (supabase/schema.sql).
 import { sb, q, configured, secretKeyError, friendly } from './api.js';
-import { state, loadMe, loadHouse, perm, isAdmin, canEdit, setRerender, field, input, run, applyBranding } from './ctx.js';
+import { state, loadMe, loadHouse, perm, isAdmin, canEdit, setRerender, field, input, run, reload, applyBranding } from './ctx.js';
 import { addMonths, localToday } from './finance.js';
 import { h, $, clear, toast, monthLabel, initials, menuButton, openDialog, MOBILE_MQ, isPrivate, setPrivate } from './ui.js';
 import { icon } from './icons.js';
@@ -24,6 +24,7 @@ import { renderAccount, renderMfaChallenge, passwordProblem } from './pages/acco
 import { openTxDialog, openTransferDialog } from './pages/tx.js';
 import { parseQuickLink } from './quicklink.js';
 import { openVoiceDialog } from './pages/voice.js';
+import { pullToRefresh } from './pull.js';
 
 // ---------------------------------------------------------------- tema claro/escuro
 function applyTheme(t) {
@@ -480,6 +481,11 @@ async function start(hash) {
 }
 
 buildShell();
+// Celular: puxar a tela para baixo busca de novo os dados e redesenha a tela atual.
+pullToRefresh({
+  enabled: () => !!(state.user && state.d) && !document.body.classList.contains('nav-open') && !document.querySelector('dialog[open]'),
+  onRefresh: () => run(null, reload, 'Atualizado.'),
+});
 window.addEventListener('hashchange', render);
 // Ao girar o celular / mudar a largura entre celular e computador, redesenha (listas x tabelas).
 MOBILE_MQ.addEventListener('change', () => {

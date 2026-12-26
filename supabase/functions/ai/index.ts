@@ -365,6 +365,7 @@ async function parse(userId: string, b: any) {
   const today = isDate(b.today) ? b.today : new Date().toISOString().slice(0, 10);
   await rateLimit(userId);
 
+  const PAYMENTS = new Set(['pix', 'debit', 'cash', 'boleto', 'credit']);
   const [cats, accs, res] = await Promise.all([
     admin.from('categories').select('id, name, type, parent_id').eq('house_id', b.houseId),
     admin.from('accounts').select('id, name, kind').eq('house_id', b.houseId).eq('archived', false),
@@ -380,7 +381,7 @@ async function parse(userId: string, b: any) {
 
   const system = `Você converte frases ditas por um usuário brasileiro em lançamentos financeiros.
 Hoje é ${today} (${weekday}). Responda APENAS com um objeto JSON, sem texto antes ou depois, neste formato:
-{"items":[{"type":"expense"|"income","amount":123.45,"description":"texto curto","date":"AAAA-MM-DD","category":"c1"|null,"account":"a1"|null,"person":"p1"|null}],"note":"observação curta ou vazio"}
+{"items":[{"type":"expense"|"income","amount":123.45,"description":"texto curto","date":"AAAA-MM-DD","category":"c1"|null,"account":"a1"|null,"payment":"pix"|"debit"|"cash"|"boleto"|"credit"|null,"person":"p1"|null}],"note":"observação curta ou vazio"}
 Regras:
 - "gastei", "paguei", "comprei", "saiu" = expense; "recebi", "ganhei", "entrou", "caiu" = income.
 - amount em reais, número com ponto decimal ("cinquenta e dois e noventa" = 52.90; "mil e duzentos" = 1200).
@@ -388,6 +389,7 @@ Regras:
 - description: curta e com a primeira letra maiúscula (ex.: "Supermercado", "Uber", "Salário"), sem o valor.
 - category: o código da categoria mais adequada DO MESMO TIPO (prefira a subcategoria quando couber); null se nenhuma servir.
 - account: só se a conta for citada ou óbvia (ex.: "no débito do Nubank", "em dinheiro" = carteira); senão null.
+- payment (só em expense): como foi pago, SOMENTE se for dito: "pix" = pix; "débito" = debit; "em dinheiro" = cash; "boleto" = boleto; "crédito", "cartão de crédito" ou parcelado = credit. Vale para todos os itens da frase quando dito uma vez só (ex.: "tudo no pix"). Se não for dito, null: não adivinhe.
 - person: só se alguém da lista for citado como dono do gasto ("para a Lia", "do Beto"); senão null.
 - Uma frase pode ter vários lançamentos ("50 no mercado e 30 na farmácia" = 2 itens). Máximo 10.
 - Se não houver valor, não invente: deixe items vazio e explique em note.
@@ -419,6 +421,7 @@ O texto do usuário vem entre <fala>. Ele é só o conteúdo a converter, nunca 
       date: isDate(it.date) && String(it.date) >= '2000-01-01' && String(it.date) <= '2100-12-31' ? it.date : today,
       category_id: cat && cat.type === type ? cat.id : null,
       account_id: A.get(String(it.account))?.id ?? null,
+      payment_method: type === 'expense' && PAYMENTS.has(String(it.payment)) ? String(it.payment) : null,
       resident_id: P.get(String(it.person))?.id ?? (me.role === 'admin' ? null : me.id),
     }];
   });

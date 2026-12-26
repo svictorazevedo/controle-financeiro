@@ -722,6 +722,19 @@ dialog.dialog[open] { animation: pop .16s ease-out; }
 .vi-meta { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .8rem; color: var(--muted); }
 .vi-meta > span { display: inline-flex; align-items: center; gap: .25rem; }
 .vi-actions { display: flex; gap: .15rem; }
+.vi-ask { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .45rem; margin-top: .35rem; }
+.vi-ask select { width: 100%; min-width: 0; }
+.vi-ask select.missing { border-color: var(--warn); background-color: var(--warn-soft); }
+
+/* Puxar para atualizar (celular) */
+.pull {
+  position: fixed; top: calc(var(--safe-t) + .5rem); left: 50%; z-index: 60; width: 42px; height: 42px; margin-left: -21px;
+  display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 28%); opacity: 0; pointer-events: none; transform: translateY(-70px);
+}
+.pull.settle { transition: transform .22s ease-out, opacity .22s; }
+.pull.ready { color: var(--accent); }
+.pull.loading svg { animation: spin .8s linear infinite; }
 .spinner.lg { width: 40px; height: 40px; border-width: 4px; }
 
 /* ==========================================================================
@@ -803,6 +816,7 @@ dialog.dialog:focus { outline: none; }
 .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-size: .7rem; font-weight: 700; display: inline-grid; place-items: center; }
 
 @media (max-width: 760px) {
+  html { overscroll-behavior-y: contain; }   /* sem o atualizar do navegador por cima do nosso */
   body { font-size: 15px; overflow-x: clip; }
   /* 16px evita o zoom automático do iPhone ao tocar num campo; alvos de toque com 44px */
   input, select, textarea { font-size: 16px; min-height: 44px; }

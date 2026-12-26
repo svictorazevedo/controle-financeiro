@@ -41,17 +41,53 @@ function dateFrom(text, today) {
   return { date: today, match: null };
 }
 
+/** Forma de pagamento dita na frase. Só responde quando há UMA forma citada; senão null (a pessoa escolhe). */
+const PAY_WORDS = [
+  ['pix', /\b(?:(?:no|via|por|em|com|pelo)\s+(?:o\s+)?)?pix\b/i],
+  ['debit', /\b(?:(?:no|via|por|em|com)\s+(?:o\s+)?)?(?:cart[ãa]o\s+(?:de|no)\s+)?d[ée]bito\b/i],
+  ['credit', /\b(?:(?:no|em|com)\s+(?:o\s+)?)?cart[ãa]o\s+de\s+cr[ée]dito\b|\bno\s+cr[ée]dito\b/i],
+  ['cash', /\b(?:em|com|no)\s+dinheiro\b/i],
+  ['boleto', /\b(?:no|via|por|em|com|pelo)\s+boleto\b/i],
+];
+export function paymentFrom(text) {
+  const hits = PAY_WORDS.map(([method, re]) => ({ method, match: String(text || '').match(re)?.[0] })).filter((x) => x.match);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * Acerta forma de pagamento e conta de um item que veio da IA e diz o que ficou faltando.
+ * accounts: contas ativas. Devolve o item com payment_method/account_id coerentes entre si.
+ */
+export function completePayment(item, said, accounts) {
+  const acc = accounts.find((a) => a.id === item.account_id) ?? null;
+  if (item.type === 'income') return { ...item, payment_method: null, account_id: acc?.id ?? null };
+  let method = item.payment_method ?? paymentFrom(said)?.method ?? null;
+  let account = acc;
+  const cards = accounts.filter((a) => a.kind === 'credit');
+  if (!method && acc?.kind === 'credit') method = 'credit';
+  if (!method && acc?.kind === 'wallet') method = 'cash';
+  if (method === 'credit' && acc?.kind !== 'credit') {
+    account = !acc && cards.length === 1 ? cards[0] : null;    // um cartão só: é ele; senão, pergunta qual
+    if (!account) method = null;
+  } else if (method && method !== 'credit' && acc?.kind === 'credit') account = null;   // Pix não sai do cartão
+  return { ...item, payment_method: method, account_id: account?.id ?? null };
+}
+/** O que falta para o lançamento entrar no saldo certo: { method, account }. */
+export const missingPayment = (it) => ({ method: it.type === 'expense' && !it.payment_method, account: !it.account_id });
+
 export function quickParse(text, today) {
   const raw = String(text || '').trim();
   const type = INCOME.test(raw) ? 'income' : 'expense';
   const amount = amountFrom(raw);
   const when = dateFrom(raw, today);
+  const paid = type === 'expense' ? paymentFrom(raw) : null;
   let desc = raw.replace(/r\$\s*/gi, '');
   if (amount) desc = desc.replace(amount.match, ' ');
   if (when.match) desc = desc.replace(when.match, ' ');
+  if (paid) desc = desc.replace(paid.match, ' ');
   desc = desc
     .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrou|caiu|saiu|foi|de|do|da|no|na|com|em|um|uma|reais|real)\b/gi, ' ')
     .replace(/[.,;]+/g, ' ').replace(/\s+/g, ' ').trim();
   desc = desc ? desc.charAt(0).toUpperCase() + desc.slice(1) : (type === 'income' ? 'Receita' : 'Despesa');
-  return { type, amount_cents: amount?.cents ?? null, description: desc.slice(0, 120), date: when.date };
+  return { type, amount_cents: amount?.cents ?? null, description: desc.slice(0, 120), date: when.date, payment_method: paid?.method ?? null };
 }

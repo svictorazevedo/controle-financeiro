@@ -4,9 +4,10 @@
 import { sb, q, callAi } from '../api.js';
 import { state, houseRow, run, reload, categoryChip, accountName, residentName, isAdmin } from '../ctx.js';
 import { localToday } from '../finance.js';
-import { quickParse } from '../quickparse.js';
+import { quickParse, completePayment, missingPayment } from '../quickparse.js';
 import { h, openDialog, brl, dateShort, toast } from '../ui.js';
 import { icon } from '../icons.js';
+import { METHODS, METHOD_LABEL, cards } from '../payment.js';
 import { openTxDialog } from './tx.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -18,6 +19,8 @@ const EXAMPLES = [
   'Paguei 120 de luz e 89 de internet',
 ];
 
+const liveAccounts = () => state.d.accounts.filter((a) => !a.archived);
+
 export function openVoiceDialog() {
   const today = localToday();
   let rec = null;
@@ -25,6 +28,7 @@ export function openVoiceDialog() {
   let finalText = '';
   let items = [];
   let note = '';
+  let warned = false;                   // já avisou que falta conta/forma: o segundo toque salva assim mesmo
 
   const body = h('div', { class: 'voice' });
   const dlg = openDialog({
@@ -145,7 +149,12 @@ export function openVoiceDialog() {
       h('blockquote', { class: 'voice-quote' }, said)));
     try {
       const out = await callAi({ action: 'parse', houseId: state.houseId, text: said, today });
-      items = (out.items ?? []).map((x, i) => ({ ...x, key: i }));
+      items = (out.items ?? []).map((x, i) => {
+        const it = completePayment(x, said, liveAccounts());
+        const miss = missingPayment(it);
+        return { ...it, key: i, ask: miss.method || miss.account };
+      });
+      warned = false;
       note = out.note ?? '';
       if (!items.length) {
         paintInput();
@@ -168,8 +177,36 @@ export function openVoiceDialog() {
   }
 
   // ------------------------------------------------------------ etapa 3: revisar e salvar
+  /** Campos que aparecem no próprio item quando a frase não disse como pagou ou de qual conta saiu. */
+  function askFields(it, said) {
+    const miss = missingPayment(it);
+    const isCard = it.payment_method === 'credit';
+    const pick = (label, missing, options, value, onpick) => {
+      const el = h('select', { class: missing ? 'missing' : '', 'aria-label': `${label} (${it.description})` },
+        h('option', { value: '' }, label), ...options.map((o) => h('option', { value: o.value }, o.label)));
+      el.value = value;
+      el.addEventListener('change', () => {
+        onpick(el.value);
+        warned = false;
+        paintReview(said);
+      });
+      return el;
+    };
+    return h('div', { class: 'vi-ask' },
+      it.type === 'expense' ? pick('Como pagou?', miss.method,
+        [...METHODS, ...cards().map((c) => ({ value: `card:${c.id}`, label: c.name }))],
+        isCard ? `card:${it.account_id}` : it.payment_method ?? '', (v) => {
+          if (v.startsWith('card:')) Object.assign(it, { payment_method: 'credit', account_id: v.slice(5) });
+          else Object.assign(it, { payment_method: v || null, account_id: isCard ? null : it.account_id });
+        }) : null,
+      isCard ? null : pick(it.type === 'income' ? 'Entrou em qual conta?' : 'Saiu de qual conta?', miss.account,
+        liveAccounts().filter((a) => it.type === 'income' || a.kind !== 'credit').map((a) => ({ value: a.id, label: a.name })),
+        it.account_id ?? '', (v) => { it.account_id = v || null; }));
+  }
+
   function paintReview(said) {
-    const save = h('button', { type: 'button', class: 'btn' }, icon('check', 18), h('span', {}, items.length > 1 ? `Salvar ${items.length} lançamentos` : 'Salvar lançamento'));
+    const incomplete = () => items.filter((x) => { const m = missingPayment(x); return m.method || m.account; });
+    const save = h('button', { type: 'button', class: 'btn' }, icon('check', 18), h('span', {}, warned && incomplete().length ? 'Salvar mesmo assim' : items.length > 1 ? `Salvar ${items.length} lançamentos` : 'Salvar lançamento'));
     const list = h('ul', { class: 'voice-items' }, ...items.map((it) => {
       const isIn = it.type === 'income';
       return h('li', { class: 'voice-item' },
@@ -178,7 +215,9 @@ export function openVoiceDialog() {
           h('div', { class: 'vi-top' }, h('strong', {}, it.description), h('strong', { class: `num ${isIn ? 'pos' : 'neg'}` }, `${isIn ? '+' : '−'} ${brl(it.amount_cents)}`)),
           h('div', { class: 'vi-meta' },
             h('span', {}, icon('calendar', 13), dateShort(it.date)), categoryChip(it.category_id),
-            h('span', {}, icon('bank', 13), accountName(it.account_id)), h('span', {}, icon('user', 13), residentName(it.resident_id)))),
+            it.payment_method && it.payment_method !== 'credit' ? h('span', {}, icon('send', 13), METHOD_LABEL[it.payment_method]) : null,
+            h('span', {}, icon(it.payment_method === 'credit' ? 'card' : 'bank', 13), accountName(it.account_id)), h('span', {}, icon('user', 13), residentName(it.resident_id))),
+          it.ask ? askFields(it, said) : null),
         h('div', { class: 'vi-actions' },
           h('button', {
             type: 'button', class: 'icon-btn sm', title: 'Editar', 'aria-label': `Editar ${it.description}`,
@@ -204,9 +243,15 @@ export function openVoiceDialog() {
           }, icon('x', 15))));
     }));
     save.addEventListener('click', async () => {
-      const rows = items.map(({ key, ...r }) => houseRow({
-        ...r, payment_method: r.type === 'expense' && state.d.accounts.find((a) => a.id === r.account_id)?.kind === 'credit' ? 'credit' : null,
-      }));
+      if (incomplete().length && !warned) {
+        warned = true;
+        paintReview(said);
+        const m = missingPayment(incomplete()[0]);
+        toast(`Falta dizer ${m.method && m.account ? 'como pagou e a conta' : m.method ? 'como pagou' : 'a conta'}. Sem a conta, o valor não entra em nenhum saldo.`, true);
+        body.querySelector('select.missing')?.scrollIntoView({ block: 'center' });
+        return;
+      }
+      const rows = items.map(({ key, ask, ...r }) => houseRow(r));
       const ok = await run(save, () => q(sb.from('transactions').insert(rows)), rows.length > 1 ? `${rows.length} lançamentos salvos.` : 'Lançamento salvo.');
       if (ok) {
         dlg.close();
