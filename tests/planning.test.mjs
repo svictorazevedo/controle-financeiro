@@ -1,7 +1,7 @@
 // v3.8: planejamento por prioridades.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planYear, itemYear, itemInMonth, activeInMonth, itemDone, fitStatus } from '../js/planning.js';
+import { planYear, itemYear, itemInMonth, activeInMonth, itemDone, doneInMonth, isPaid, paidPatch, fitStatus } from '../js/planning.js';
 
 const it = (name, kind, amount_cents, start_month, end_month, tap_id = 'a', extra = {}) => ({ name, kind, amount_cents, start_month, end_month, tap_id, year: 2027, status: 'pending', paid_cents: null, ...extra });
 
@@ -21,6 +21,23 @@ test('filtro por mês: a lista do mês soma o planejado do mês e inclui o que e
   const feb = items.filter((i) => activeInMonth(i, 2));
   assert.deepEqual(feb.map((i) => i.name), ['Luz', 'Acordo', 'TV', 'IPVA']);
   assert.equal(feb.reduce((s, i) => s + itemInMonth(i, 2), 0), planYear({ taps: [], items, incomes: [] }, 2027).months[1].planned);
+});
+
+test('check de pago: mensal vale por mês, compra única vale inteira, e a conta fecha', () => {
+  const luz = it('Luz', 'fixed', 100, 1, 12);
+  const tv = it('TV', 'once', 500, 2, null);
+  const plan = () => planYear({ taps: [{ id: 'a', position: 0 }], items: [luz, tv], incomes: [] }, 2027);
+  Object.assign(luz, paidPatch(luz, 2, true));
+  assert.deepEqual([isPaid(luz, 2), isPaid(luz, 1), doneInMonth(luz, 2), doneInMonth(luz, 3)], [true, false, 100, 0]);
+  assert.deepEqual([plan().months[1].done, plan().months[1].toPay, plan().done], [100, 500, 100]);
+  Object.assign(luz, paidPatch(luz, 1, true));
+  Object.assign(tv, paidPatch(tv, 2, true));
+  assert.deepEqual(luz.paid_months, [1, 2]);
+  assert.deepEqual([plan().months[1].toPay, plan().done, plan().byTap[0].done], [0, 700, 700]);
+  Object.assign(luz, paidPatch(luz, 2, false));
+  Object.assign(tv, paidPatch(tv, 2, false));
+  assert.deepEqual([plan().months[1].done, plan().done], [0, 100]);
+  assert.equal(itemDone({ ...luz, paid_months: [1, 2, 9], end_month: 5 }), 200);   // mês fora do período não conta
 });
 
 test('cabe, no limite e passou', () => {

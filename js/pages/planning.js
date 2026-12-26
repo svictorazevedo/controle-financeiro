@@ -2,7 +2,7 @@
 // Só plano: nada daqui mexe em saldo, lançamento, orçamento ou relatório.
 import { sb, q } from '../api.js';
 import { state, page, card, canEdit, field, input, select, moneyInput, colorPicker, houseRow, run, reload, routeParams, emptyState } from '../ctx.js';
-import { KINDS, kindLabel, isMonthly, planYear, itemYear, itemInMonth, activeInMonth } from '../planning.js';
+import { KINDS, kindLabel, isMonthly, planYear, itemYear, itemInMonth, itemDone, activeInMonth, doneInMonth, isPaid, paidMonths, paidPatch } from '../planning.js';
 import { h, brl, openDialog, confirmDialog, parseMoney, centsToInput, toast, pctText, menuButton } from '../ui.js';
 import { localToday } from '../finance.js';
 import { icon } from '../icons.js';
@@ -17,7 +17,7 @@ const STATUS = {
 const PAID = { pending: 'Pendente', partial: 'Pago em parte', paid: 'Pago' };
 const VIEWS = [['resumo', 'Resumo'], ['prioridades', 'Prioridades e despesas'], ['receitas', 'Receitas']];
 // Escolhas guardadas enquanto o app está aberto. month = mês do resumo; fmonth = filtro da lista de despesas (null = ano todo).
-const ui = { year: null, month: null, kind: '', fmonth: null };
+const ui = { year: null, month: null, kind: '', fmonth: null, open: new Set() };
 /** Link do resumo para a lista de despesas, já no mês certo (null = ano todo). */
 const toList = (month) => ({ href: '#/planejamento?v=prioridades', onclick: () => { ui.fmonth = month; ui.kind = ''; } });
 
@@ -31,6 +31,19 @@ async function save(btn, table, row, id, msg) {
 async function remove(table, id, question, detail = null) {
   if (!await confirmDialog(question, { title: 'Excluir', confirmText: 'Excluir', danger: true, detail })) return;
   if (await run(null, () => q(sb.from(table).delete().eq('id', id)), 'Excluído.')) await reload();
+}
+
+/** Marca ou desmarca como pago: a tela refaz a conta na hora e grava em seguida (uma gravação por vez, na ordem dos toques). */
+let saving = Promise.resolve();
+function togglePaid(it, month, paid) {
+  const patch = paidPatch(it, month, paid);
+  Object.assign(it, patch);
+  renderPlanning();
+  document.querySelector(`.pl-check input[data-id="${it.id}"]`)?.focus({ preventScroll: true });
+  if (paid && !it.amount_cents) toast('Marcada como paga. Informe o valor para ela entrar na conta.');
+  saving = saving.then(async () => {
+    if (!await run(null, () => q(sb.from('plan_items').update(patch).eq('id', it.id).select('id').single()))) await reload();
+  }).catch(() => {});
 }
 
 // ---------------------------------------------------------------- diálogos
@@ -73,12 +86,16 @@ function itemDialog(it = null, tapId = null) {
   const amountF = field('Valor', f.amount);
   const range = [field('De', f.start), field('Até', f.end)];
   const monthF = field('Mês previsto', f.month);
+  const statusF = field('Situação no plano', f.status);
   const paidF = field('Quanto pagou', f.paid);
+  const hint = h('p', { class: 'hint span-2' });
   const sync = () => {
     const monthly = isMonthly(f.kind.value);
     range.forEach((x) => { x.hidden = !monthly; });
     monthF.hidden = monthly;
-    paidF.hidden = f.status.value === 'pending';
+    statusF.hidden = monthly;
+    paidF.hidden = monthly || f.status.value === 'pending';
+    hint.textContent = `${monthly ? 'Para marcar como paga, escolha o mês na lista de despesas e toque no check. ' : ''}Marcar como pago só atualiza o plano. Não cria lançamento nem muda o saldo.`;
     amountF.querySelector('label').textContent = monthly ? 'Valor por mês' : 'Valor total';
   };
   f.kind.addEventListener('change', sync);
@@ -86,8 +103,7 @@ function itemDialog(it = null, tapId = null) {
   sync();
   const btn = h('button', { type: 'submit', class: 'btn' }, icon('check', 18), h('span', {}, 'Salvar'));
   const form = h('form', { class: 'form-grid' }, field('Despesa', f.name, { cls: 'span-2' }), field('Prioridade', f.tap), field('Tipo', f.kind),
-    amountF, monthF, ...range, field('Observação', f.note, { cls: 'span-2' }), field('Situação no plano', f.status), paidF,
-    h('p', { class: 'hint span-2' }, 'Marcar como pago só atualiza o plano. Não cria lançamento nem muda o saldo.'),
+    amountF, monthF, ...range, field('Observação', f.note, { cls: 'span-2' }), statusF, paidF, hint,
     h('div', { class: 'dialog-actions span-2' }, btn));
   const d = openDialog({ title: it ? 'Editar despesa planejada' : `Nova despesa planejada em ${ui.year}`, body: form });
   form.addEventListener('submit', async (ev) => {
@@ -100,11 +116,13 @@ function itemDialog(it = null, tapId = null) {
     const end = monthly ? Number(f.end.value) : null;
     if (monthly && end < start) return toast('O mês final vem antes do inicial.', true);
     const paidText = f.paid.querySelector('input').value.trim();
-    const paid = f.status.value === 'pending' || !paidText ? null : parseMoney(paidText, { allowZero: true });
-    if (f.status.value === 'partial' && !paid) return toast('Informe quanto já pagou.', true);
+    const status = monthly ? 'pending' : f.status.value;
+    const paid = status === 'pending' || !paidText ? null : parseMoney(paidText, { allowZero: true });
+    if (status === 'partial' && !paid) return toast('Informe quanto já pagou.', true);
     const row = {
       name: f.name.value.trim(), tap_id: f.tap.value, kind: f.kind.value, amount_cents: cents, start_month: start, end_month: end,
-      note: f.note.value.trim() || null, status: f.status.value, paid_cents: paid, year: it?.year ?? ui.year,
+      note: f.note.value.trim() || null, status, paid_cents: paid,
+      paid_months: monthly ? paidMonths({ paid_months: it?.paid_months, start_month: start, end_month: end }) : [], year: it?.year ?? ui.year,
     };
     if (await save(btn, 'plan_items', row, it?.id, 'Despesa salva no plano.')) {
       d.close();
@@ -134,6 +152,10 @@ function incomeDialog(inc = null) {
 }
 
 // ---------------------------------------------------------------- telas
+/** Barra de pago x falta pagar. */
+const paidLine = (done, total) => h('div', { class: 'pl-paid' }, progress(total ? done / total : 0, 'ok', 'var(--pos)'),
+  h('p', {}, h('span', {}, 'Já pago ', h('strong', { class: 'num pos' }, brl(done))), h('span', {}, 'Falta pagar ', h('strong', { class: 'num' }, brl(total - done)))));
+
 function yearBars(p) {
   const max = Math.max(...p.months.flatMap((m) => [m.income, m.planned]), 1);
   return h('div', { class: 'pl-year', role: 'group', 'aria-label': 'Meses do ano' }, ...p.months.map((m) => h('button', {
@@ -150,6 +172,7 @@ function yearCard(p) {
     h('div', { class: 'hm-balance' }, amount(p.total)),
     h('div', { class: 'pl-facts' }, fact('Deve entrar', brl(p.income)), fact(p.left < 0 ? 'Falta no ano' : 'Sobra no ano', brl(Math.abs(p.left)), p.left < 0 ? 'neg' : 'pos'),
       fact('Não cabem', over === 1 ? '1 mês' : `${over} meses`, over ? 'neg' : '')),
+    p.total ? paidLine(p.done, p.total) : null,
     yearBars(p),
     h('div', { class: 'hm-legend pl-wrap' }, h('span', {}, h('i', { class: 'pl-inc' }), 'Deve entrar'), h('span', {}, h('i', { class: 'pl-ok' }), 'Cabe'), h('span', {}, h('i', { class: 'pl-tight' }), 'No limite'), h('span', {}, h('i', { class: 'pl-over' }), 'Passou')));
 }
@@ -161,6 +184,7 @@ function monthResult(p, m, name) {
     h('div', { class: 'hm-big' }, amount(m.left, m.left < 0 ? 'neg' : 'pos')),
     h('p', { class: 'hm-sub' }, m.status === 'empty' ? 'Nada planejado neste mês' : m.left < 0 ? 'O plano passa do que deve entrar' : `Usa ${pctText(m.planned / m.income)} do que deve entrar`), statusTag(m.status),
     bar('Deve entrar', m.income, 'in'), bar('Planejado', m.planned, 'out'),
+    m.planned ? paidLine(m.done, m.planned) : null,
     h('a', { class: 'btn ghost pl-see', ...toList(m.m) }, icon('list', 18), h('span', {}, `Ver despesas de ${name}`)));
 }
 
@@ -193,11 +217,14 @@ function monthSummary(p, month, items) {
   const m = p.months[month - 1];
   const name = MONTHS[month - 1];
   const total = items.reduce((s, x) => s + itemInMonth(x, month), 0);
+  const done = items.reduce((s, x) => s + doneInMonth(x, month), 0);
+  const paidCount = items.filter((x) => isPaid(x, month)).length;
   const fact = (label, value, cls = '') => h('div', {}, h('span', {}, label), h('strong', { class: `num ${cls}` }, value));
   return h('section', { class: 'card pl-month' },
     h('h2', {}, `${ui.kind ? `${kindLabel(ui.kind)} em` : 'Despesas previstas em'} ${name} de ${p.year}`),
     h('div', { class: 'hm-big' }, amount(total)),
-    h('p', { class: 'muted small' }, `${items.length === 1 ? '1 despesa' : `${items.length} despesas`}${ui.kind ? ` · ${brl(m.planned)} no mês, somando todos os tipos` : ''}`),
+    h('p', { class: 'muted small' }, `${items.length === 1 ? '1 despesa' : `${items.length} despesas`} · ${paidCount} ${paidCount === 1 ? 'paga' : 'pagas'}${ui.kind ? ` · ${brl(m.planned)} no mês, somando todos os tipos` : ''}`),
+    total ? paidLine(done, total) : null,
     h('div', { class: 'pl-facts two' }, fact('Deve entrar', brl(m.income)), fact(m.left < 0 ? 'Falta no mês' : 'Sobra no mês', brl(Math.abs(m.left)), m.left < 0 ? 'neg' : 'pos')),
     p.undated.length ? h('p', { class: 'hint' }, `${p.undated.length === 1 ? '1 compra sem mês definido não aparece' : `${p.undated.length} compras sem mês definido não aparecem`} aqui. Veja em "O ano todo".`) : null);
 }
@@ -219,6 +246,7 @@ function prioridades(p, edit) {
     }, 'Ordem alterada.')) await reload();
   };
   return h('div', { class: 'grid pl-taps' }, h('div', { class: 'pl-filter' }, field('Mês', monthSel), field('Tipo', kindSel)),
+  month ? null : h('p', { class: 'hint' }, 'Escolha um mês para marcar as despesas mensais já pagas.'),
   month ? monthSummary(p, month, p.items.filter(shown)) : null,
   month && !p.items.some(shown) ? card(null, {}, emptyState('layers', `Nada previsto em ${MONTHS[month - 1]}`, 'Nenhuma despesa do plano cai neste mês com esse filtro.')) : null,
   ...p.byTap.map((t, i) => {
@@ -233,17 +261,22 @@ function prioridades(p, edit) {
           i && !month ? { label: 'Subir', icon: 'arrow_out', onclick: () => swap(i, i - 1) } : null, i < p.byTap.length - 1 && !month ? { label: 'Descer', icon: 'arrow_in', onclick: () => swap(i, i + 1) } : null,
           { label: 'Excluir', icon: 'trash', danger: true, onclick: () => (inUse ? toast('Mova ou exclua as despesas desta prioridade antes.', true) : remove('plan_taps', t.tap.id, `Excluir a prioridade "${t.tap.name}"?`)) },
         ]) : null),
-      month ? h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(sum)), h('span', { class: 'muted small' }, `em ${MONTHS[month - 1]} · ${pctText(p.months[month - 1].planned ? sum / p.months[month - 1].planned : 0)} do mês`))
-        : h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} despesa(s) · ${brl(t.done)} já pagas no plano`)),
-      month ? null : progress(t.total ? t.done / t.total : 0, 'ok', t.tap.color),
-      h('details', { class: 'pos-more', open: !!ui.kind || !!month }, h('summary', {}, month ? `${items.length} despesa(s) no mês` : `Ver ${items.length} despesa(s)`),
+      month ? h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(sum)), h('span', { class: 'muted small' }, `em ${MONTHS[month - 1]} · ${pctText(p.months[month - 1].planned ? sum / p.months[month - 1].planned : 0)} do mês · ${brl(items.reduce((s, x) => s + doneInMonth(x, month), 0))} já pagos`))
+        : h('div', { class: 'pl-tap-total' }, h('strong', { class: 'num' }, brl(t.total)), h('span', { class: 'muted small' }, `no ano · ${pctText(t.share)} do plano · ${t.items.length} despesa(s) · ${brl(t.done)} já pagos`)),
+      progress(month ? (sum ? items.reduce((s, x) => s + doneInMonth(x, month), 0) / sum : 0) : t.total ? t.done / t.total : 0, 'ok', t.tap.color),
+      h('details', { class: 'pos-more', open: !!ui.kind || !!month || ui.open.has(t.tap.id), ontoggle: (ev) => { if (!month && !ui.kind) ui.open[ev.target.open ? 'add' : 'delete'](t.tap.id); } }, h('summary', {}, month ? `${items.length} despesa(s) no mês` : `Ver ${items.length} despesa(s)`),
         h('ul', { class: 'mv-list' }, ...items.map((it) => {
-          const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, it.name), it.status === 'pending' || (month && it.status === 'partial' && isMonthly(it.kind)) ? null : h('span', { class: 'tag' }, PAID[it.status])),
-            h('span', { class: 'mv-meta' }, `${kindLabel(it.kind)} · ${when(it)}${!month && isMonthly(it.kind) && it.amount_cents ? ` · ${brl(Number(it.amount_cents))} por mês` : ''}`)),
+          const inner = [h('span', { class: 'mv-main' }, h('span', { class: 'mv-desc' }, h('span', { class: 'ell' }, it.name), !isMonthly(it.kind) && it.status === 'partial' ? h('span', { class: 'tag' }, PAID.partial) : null),
+            h('span', { class: 'mv-meta' }, `${kindLabel(it.kind)} · ${when(it)}${!month && isMonthly(it.kind) && it.amount_cents ? ` · ${brl(Number(it.amount_cents))} por mês` : ''}${!month && isMonthly(it.kind) && paidMonths(it).length ? ` · ${paidMonths(it).length} de ${it.end_month - it.start_month + 1} meses pagos` : ''}`)),
           h('span', { class: 'mv-val num' }, it.amount_cents ? brl(value(it)) : 'sem valor')];
-          return edit ? h('li', { class: 'pl-item' }, h('button', { type: 'button', class: 'mv tap', title: it.note ?? 'Editar', onclick: () => itemDialog(it) }, ...inner),
+          // Gasto mensal só tem check com um mês escolhido: cada mês é pago separado.
+          const canCheck = month || !isMonthly(it.kind);
+          const paid = canCheck ? isPaid(it, month) : itemDone(it) > 0 && itemDone(it) === itemYear(it);
+          const check = canCheck ? h('label', { class: 'pl-check', title: 'Já foi pago' }, h('input', { type: 'checkbox', checked: paid, disabled: !edit, 'data-id': it.id,
+            'aria-label': `${it.name}: já foi pago`, onchange: (ev) => togglePaid(it, month, ev.target.checked) })) : null;
+          return edit ? h('li', { class: `pl-item${paid ? ' paid' : ''}` }, check, h('button', { type: 'button', class: 'mv tap', title: it.note ?? 'Editar', onclick: () => itemDialog(it) }, ...inner),
             menuButton([{ label: 'Editar', icon: 'pencil', onclick: () => itemDialog(it) }, { label: 'Excluir', icon: 'trash', danger: true, onclick: () => remove('plan_items', it.id, `Excluir "${it.name}" do plano?`) }]))
-            : h('li', { class: 'mv' }, ...inner);
+            : h('li', { class: `pl-item${paid ? ' paid' : ''}` }, check, h('div', { class: 'mv' }, ...inner));
         }))));
   }));
 }

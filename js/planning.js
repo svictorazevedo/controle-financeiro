@@ -13,8 +13,24 @@ export const activeInMonth = (it, m) => (isMonthly(it.kind) ? m >= it.start_mont
 /** Quanto o gasto pesa num mês (1 a 12). */
 export const itemInMonth = (it, m) => (activeInMonth(it, m) ? Number(it.amount_cents ?? 0) : 0);
 export const itemYear = (it) => Number(it.amount_cents ?? 0) * (isMonthly(it.kind) ? it.end_month - it.start_month + 1 : 1);
-/** Quanto do planejado já foi concluído (pago = o planejado inteiro; parcial = o que pagou, até o planejado). */
-export const itemDone = (it) => (it.status === 'paid' ? itemYear(it) : it.status === 'partial' ? Math.min(Number(it.paid_cents ?? 0), itemYear(it)) : 0);
+/** Meses já pagos de um gasto mensal, só os que estão dentro do período dele. */
+export const paidMonths = (it) => (it.paid_months ?? []).filter((m) => m >= it.start_month && m <= it.end_month);
+/** Está pago? No gasto mensal, vale para o mês pedido; compra única e anual têm uma situação só. */
+export const isPaid = (it, m) => (isMonthly(it.kind) ? paidMonths(it).includes(m) : it.status === 'paid');
+/** O que muda no gasto ao marcar ou desmarcar o check de pago. */
+export function paidPatch(it, m, paid) {
+  if (!isMonthly(it.kind)) return { status: paid ? 'paid' : 'pending' };
+  const rest = paidMonths(it).filter((x) => x !== m);
+  return { paid_months: paid ? [...rest, m].sort((a, b) => a - b) : rest };
+}
+/** Quanto do planejado já foi pago (pago = o planejado inteiro; parcial = o que pagou, até o planejado; mensal = os meses pagos). */
+export const itemDone = (it) => (isMonthly(it.kind) ? paidMonths(it).length * Number(it.amount_cents ?? 0) : it.status === 'paid' ? itemYear(it) : it.status === 'partial' ? Math.min(Number(it.paid_cents ?? 0), itemYear(it)) : 0);
+
+/** Quanto do gasto de um mês já foi pago. */
+export function doneInMonth(it, m) {
+  if (!activeInMonth(it, m)) return 0;
+  return isMonthly(it.kind) ? (isPaid(it, m) ? itemInMonth(it, m) : 0) : itemDone(it);
+}
 
 /** over = planejou mais do que entra; tight = usa 90% ou mais; ok = cabe com folga; empty = nada planejado. */
 export function fitStatus(planned, income) {
@@ -38,8 +54,9 @@ export function planYear({ taps, items, incomes }, year) {
     const m = k + 1;
     const income = inc.reduce((s, i) => s + Number(i.month_cents[k]), 0);
     const planned = list.reduce((s, i) => s + itemInMonth(i, m), 0);
+    const done = list.reduce((s, i) => s + doneInMonth(i, m), 0);
     acc += income - planned;
-    return { m, income, planned, left: income - planned, accumulated: acc, status: fitStatus(planned, income), byKind: groups(list, (i) => itemInMonth(i, m)) };
+    return { m, income, planned, done, toPay: planned - done, left: income - planned, accumulated: acc, status: fitStatus(planned, income), byKind: groups(list, (i) => itemInMonth(i, m)) };
   });
   const income = months.reduce((s, x) => s + x.income, 0);
   const total = list.reduce((s, i) => s + itemYear(i), 0);
