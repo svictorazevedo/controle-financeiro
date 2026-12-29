@@ -26,15 +26,33 @@ import { parseQuickLink } from './quicklink.js';
 import { openVoiceDialog } from './pages/voice.js';
 import { pullToRefresh } from './pull.js';
 
-// ---------------------------------------------------------------- tema claro/escuro
+// ---------------------------------------------------------------- tema e luz ambiente
+// Sem escolha manual, o app acompanha o dia: claro das 6h às 18h, escuro à noite.
+// O botão do sol/lua grava a preferência ('tema') e ela manda — a hora nunca sobrescreve
+// o que a pessoa escolheu. O período (manhã/tarde/noite) vai em data-ambient e só muda
+// o tom do fundo ambiente no CSS, mesmo com tema manual.
 function applyTheme(t) {
-  // O escuro é o padrão do app; o claro só entra quando a pessoa escolhe.
   document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'light' ? '#f3f5f9' : '#090c12');
 }
-try {
-  applyTheme(localStorage.getItem('tema'));
-} catch { /* ignore */ }
+function savedTheme() {
+  try {
+    const t = localStorage.getItem('tema');
+    return t === 'light' || t === 'dark' ? t : null;
+  } catch { return null; }
+}
+function refreshAmbient(paintIcon = false) {
+  const h = new Date().getHours();
+  document.documentElement.dataset.ambient = h >= 5 && h < 12 ? 'manha' : h >= 12 && h < 18 ? 'tarde' : 'noite';
+  if (!savedTheme()) applyTheme(h >= 6 && h < 18 ? 'light' : 'dark');
+  if (paintIcon) paintTheme();   // o ícone do botão precisa acompanhar a virada das 6h/18h
+}
+refreshAmbient();
+// Reavalia a cada minuto e ao voltar para a aba: quem deixa o app aberto atravessa o
+// entardecer sem recarregar a página, e quem volta de manhã não encontra a tela da noite.
+setInterval(() => refreshAmbient(true), 60_000);
+window.addEventListener('focus', () => refreshAmbient(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAmbient(true); });
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
 // ---------------------------------------------------------------- rotas
@@ -292,7 +310,7 @@ function renderAuth(mode) {
   const err = h('div', { class: 'error', hidden: true, role: 'alert' });
   const info = h('div', { class: 'alert good', hidden: true });
   const titles = { login: 'Entrar', cadastro: 'Criar conta', esqueci: 'Recuperar senha', 'nova-senha': 'Nova senha' };
-  const subs = { login: 'Bem-vindo de volta! Entre para ver suas finanças.', cadastro: 'Comece a organizar as finanças em minutos.', esqueci: 'Enviaremos um link para criar uma nova senha.', 'nova-senha': 'Escolha uma nova senha para sua conta.' };
+  const subs = { login: 'Entre para ver suas finanças.', cadastro: 'Comece a organizar as finanças em minutos.', esqueci: 'Enviaremos um link para criar uma nova senha.', 'nova-senha': 'Escolha uma nova senha para sua conta.' };
   const f = {
     name: input('name', { required: true, maxlength: 80, autocomplete: 'name' }),
     email: input('email', { type: 'email', required: true, maxlength: 254, autocomplete: 'email', placeholder: 'voce@email.com' }),
